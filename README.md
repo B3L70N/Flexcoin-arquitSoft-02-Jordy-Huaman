@@ -36,5 +36,11 @@ Explora la arquitectura y el flujo de QuillaCoin a través de nuestra presentaci
   </a>
 </div>
 
+### Validación de Sprint 2
+
+Consulta la presentación local con el veredicto de alineación arquitectónica, el recorrido de pruebas Postman en diapositivas de dos capturas y los resultados animados de k6. Abre el archivo en un navegador desde el repositorio para que carguen las imágenes locales de `graphics/`.
+
+[Abrir presentación HTML de Validación Sprint 2](tegnologias/Presentacion-Validacion-Sprint2.html)
+
 ## 📚 Curso
 Arquitectura de Software
