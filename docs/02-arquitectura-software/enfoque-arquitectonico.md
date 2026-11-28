@@ -10,6 +10,8 @@ Definir el enfoque arquitectónico que guía la organización interna del códig
 
 **Clean Architecture (Arquitectura Limpia).**
 
+Es el enfoque objetivo. La implementación actual del backend solo está parcialmente organizada de esta forma; véase el apartado **Estado en el backend**.
+
 ---
 
 ## Descripción aplicada a QuillaCoin
@@ -41,7 +43,7 @@ Esto garantiza que las reglas del negocio, especialmente el control de concurren
 
 | Capa | Responsabilidad en QuillaCoin |
 |------|------------------------------|
-| Presentación | Interfaz Angular y API REST. Recibe las peticiones del usuario y las responde. |
+| Presentación | Frontend SPA (tecnología por definir) y API REST. El backend actual implementa la API; el frontend no forma parte de este repositorio. |
 | Aplicación | Casos de uso como comprar criptomonedas, transferir saldos, consultar historial. Coordina las operaciones. |
 | Dominio | Entidades como Usuario, Saldo y Operación; reglas como validar montos, origen/destino y fondos suficientes. |
 | Infraestructura | Implementaciones concretas de repositorios, adaptadores de pasarela de pagos, proveedor de criptomonedas y notificaciones. |
@@ -74,8 +76,8 @@ Esto garantiza que las reglas del negocio, especialmente el control de concurren
 ```mermaid
 flowchart TD
     subgraph Presentacion ["Presentación"]
-        P1[Componentes Angular]
-        P2[Servicios de estado]
+        P1[Frontend SPA: tecnología por definir]
+        P2[Estado de interfaz]
     end
 
     subgraph Aplicacion ["Aplicación"]
@@ -142,7 +144,7 @@ Las flechas continuas representan invocación en tiempo de ejecución. Las flech
 
 ### Dominio aislado
 
-El dominio contiene las reglas de negocio críticas, como validar transferencias y fondos. No depende de Angular, Express, la base de datos ni de proveedores concretos. La garantía de atomicidad y concurrencia se completa en el repositorio transaccional y el almacenamiento autoritativo; no se basa en bloqueos en memoria.
+En la arquitectura objetivo, el dominio contiene las reglas de negocio críticas, como validar transferencias y fondos, y no depende del framework, la base de datos ni proveedores concretos. En el backend actual, esa separación todavía no existe por completo: la ruta y el servicio de transferencias coordinan la lógica y el SQL PostgreSQL. La transacción de almacenamiento sí protege las modificaciones de saldos; falta mover esa dependencia detrás de un repositorio/puerto.
 
 ### Casos de uso en la capa de aplicación
 
@@ -150,11 +152,15 @@ Los casos de uso orquestan las operaciones del sistema. Por ejemplo, `ComprarCri
 
 ### Adaptadores intercambiables en infraestructura
 
-Los adaptadores implementan contratos de aplicación para proveedores externos. La pasarela peruana y el proveedor custodial aún no se han seleccionado; durante la fase académica ambos se simulan. Cambiar de proveedor implica agregar un adaptador, no modificar las reglas del libro.
+La arquitectura objetivo usa adaptadores para aislar a los proveedores externos. La pasarela peruana y el proveedor custodial aún no se han seleccionado; desarrollo y validación usan sandbox o simuladores. En producción, los adaptadores se conectarán a los proveedores reales aprobados. Cambiar de proveedor debe implicar agregar o sustituir un adaptador, no modificar las reglas del libro.
 
 ### Raíz de composición
 
-El archivo `app.config.ts` es el único lugar donde se decide qué adaptador cumple cada contrato. Usa `useFactory` e `InjectionToken` para inyectar las implementaciones en los casos de uso.
+La aplicación debe registrar las implementaciones concretas en un único punto de composición. En el backend Node.js + Express actual, la composición aún no está organizada mediante puertos/adaptadores; esa separación forma parte del trabajo pendiente de Clean Architecture.
+
+### Estado en el backend
+
+La implementación actual separa rutas y servicios por módulos de autenticación, saldos y transferencias. El servicio de transferencias contiene SQL PostgreSQL y orquesta la transacción directamente; no hay todavía entidades de dominio, casos de uso ni interfaces de repositorio que aíslen esa dependencia. Este documento describe la arquitectura objetivo, no debe leerse como evidencia de que todas sus capas ya estén implementadas. El producto está destinado a un piloto productivo con fondos reales, sujeto a las validaciones y controles descritos en el análisis y las ADR.
 
 ---
 

@@ -13,8 +13,8 @@ Determinar quiénes interactúan con el sistema y qué necesitan realizar.
 | Usuario en Perú | Registrarse, iniciar sesión, consultar sus saldos, comprar activos, transferirlos internamente, solicitar retiros externos y consultar el historial de sus operaciones. |
 | Administrador | Administrar las cuentas de usuario, supervisar las operaciones y alertas de riesgo, consultar registros y gestionar la configuración general del sistema. |
 | Pasarela de pagos | Procesar los pagos realizados por los usuarios para la compra de criptomonedas y comunicar el resultado de las operaciones. |
-| Proveedor custodial de criptomonedas | Mantener los fondos agrupados del modelo objetivo y proporcionar, mediante API, servicios de consulta, adquisición y retiros externos. En la fase académica se simula. |
-| Red blockchain | Liquidar los retiros externos cuando el proveedor custodial los envía a la cadena; QuillaCoin no se integra directamente en la fase académica. |
+| Proveedor custodial de criptomonedas | Mantener los fondos agrupados y proporcionar, mediante API, servicios de consulta, adquisición y retiros externos. El proveedor de producción está por seleccionar; desarrollo y validación usarán su sandbox o un simulador. |
+| Red blockchain | Liquidar los retiros externos que el proveedor custodial envía a la cadena; la integración directa de QuillaCoin no forma parte del modelo inicial. |
 | Servicio de notificaciones | Enviar notificaciones a los usuarios sobre el estado de sus compras, transferencias internas y retiros. |
 | Proveedor de IA | Responder consultas acotadas del asistente y, si se selecciona esta opción, analizar señales minimizadas de operaciones. No autoriza movimientos ni ejecuta acciones de seguridad. |
 
@@ -37,7 +37,7 @@ Determinar quiénes interactúan con el sistema y qué necesitan realizar.
 
 **Pasarela de pagos.** Servicio externo que procesa los pagos asociados a la compra de criptomonedas y devuelve el resultado de cada operación.
 
-**Proveedor custodial de criptomonedas.** Servicio externo que, en el modelo objetivo, mantiene fondos agrupados y ofrece operaciones mediante API. Su selección y sus condiciones para uso en Perú están pendientes; en la fase académica se representa con un adaptador simulado.
+**Proveedor custodial de criptomonedas.** Servicio externo que mantiene fondos agrupados y ofrece operaciones mediante API. Su selección y sus condiciones para el piloto en Perú están pendientes; los entornos de desarrollo y validación usan un adaptador simulado o el sandbox del proveedor.
 
 **Red blockchain.** Infraestructura que valida y registra las operaciones on-chain originadas por el proveedor al procesar retiros externos; no interviene en las transferencias internas de QuillaCoin.
 

@@ -6,7 +6,7 @@
 
 # 💰 QuillaCoin
 
-### 🎓 Proyecto Académico - Arquitectura de Software
+### 🎓 QuillaCoin - Arquitectura y MVP productivo
 
 </div>
 
@@ -16,9 +16,9 @@
 **Jordy Julian Huamán Lozano**
 
 ## 📖 Descripción
-Proyecto académico de análisis y diseño arquitectónico de **QuillaCoin**.
+Proyecto de análisis, diseño e implementación de **QuillaCoin**, desarrollado en el contexto del curso de Arquitectura de Software.
 
-La primera fase se limita al mercado peruano y simula pagos y criptoactivos en sandbox/testnet. El modelo objetivo separa las transferencias internas del libro de los retiros externos a través de un proveedor custodial.
+El producto apunta a un piloto de producción para usuarios en Perú que operará con fondos y criptoactivos reales durante aproximadamente dos meses. El backend actual es una base de desarrollo: usa el activo local simulado `TST` y todavía no integra pagos, custodia, depósitos ni retiros reales. No debe conectarse a fondos reales hasta completar las integraciones, controles y validaciones operativas, de seguridad y regulatorias correspondientes.
 
 ## 📋 Gestión del proyecto
 

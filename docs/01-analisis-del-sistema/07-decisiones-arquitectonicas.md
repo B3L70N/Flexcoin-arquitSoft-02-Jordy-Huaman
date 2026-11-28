@@ -14,11 +14,11 @@ ADR significa Architecture Decision Record (Registro de Decisión Arquitectónic
 |----|-------------------------|--------------------|---------------|-----------|
 | ADR001 | Arquitectura en capas | DA06 Mantenibilidad | Separar Presentación, Lógica de negocio y Datos permite modificar una capa sin afectar las demás. | Capas de Presentación, Lógica de negocio y Datos. |
 | ADR002 | Integridad transaccional del libro de saldos | DA01 Consistencia | Los cambios de saldo deben comprobar fondos y registrar juntos los movimientos relacionados en el almacenamiento autoritativo. | Débito y crédito internos atómicos; sin depender de un bloqueo en memoria. |
-| ADR003 | Estrategia de caché para consultas de saldos | DA02 Rendimiento | Reducir consultas repetitivas a la base de datos y mejorar los tiempos de respuesta bajo alta concurrencia. | Caché para consultas frecuentes de saldos. |
-| ADR004 | Integración con pasarela de pagos y proveedor de criptomonedas mediante adaptadores | DA04 Servicios externos | Desacoplar los casos de uso de los proveedores externos permite sustituirlos sin afectar la lógica de negocio. | Contratos e interfaces de pago y criptomonedas con adaptadores específicos. |
+| ADR003 | Estrategia de caché para consultas de saldos | DA02 Rendimiento | Reducir consultas repetitivas a la base de datos y mejorar los tiempos de respuesta bajo alta concurrencia. | Decisión objetivo; el backend actual consulta PostgreSQL directamente. Incorporar caché solo con mediciones y política de invalidación coherente. |
+| ADR004 | Integración con pasarela de pagos y proveedor de criptomonedas mediante adaptadores | DA04 Servicios externos | Desacoplar los casos de uso de los proveedores externos permite sustituirlos sin afectar la lógica de negocio. | Integraciones objetivo; proveedor, puertos y adaptadores productivos pendientes. |
 | ADR005 | API REST como mecanismo de comunicación | DA05 API REST | La restricción RC03 exige que el frontend y el backend se comuniquen mediante una API REST. | Contratos REST entre frontend y backend. |
-| ADR006 | Clean Architecture como enfoque interno | DA06 Mantenibilidad | Separar las reglas de negocio de los detalles tecnológicos facilita las pruebas y el mantenimiento. | Capas de Dominio, Aplicación, Infraestructura y Presentación. |
-| ADR007 | Libro interno de saldos y fondos agrupados en un proveedor custodial | DA01 Consistencia, DA04 Servicios externos, DA07 Libro y custodia | El alcance académico debe demostrar movimientos internos consistentes sin operar fondos reales ni acoplar las reglas a un proveedor. | QuillaCoin mantiene el libro autoritativo; las transferencias internas son contables y atómicas; los retiros externos pasan por el proveedor y se reconcilian por estado. La primera fase simula proveedor y saldos en sandbox/testnet. |
+| ADR006 | Clean Architecture como enfoque interno | DA06 Mantenibilidad | Separar las reglas de negocio de los detalles tecnológicos facilita las pruebas y el mantenimiento. | Enfoque objetivo; backend parcialmente organizado por módulos. Faltan casos de uso, entidades y puertos/repositorios separados de Express y PostgreSQL. |
+| ADR007 | Libro interno de saldos y fondos agrupados en un proveedor custodial | DA01 Consistencia, DA04 Servicios externos, DA07 Libro y custodia | El producto debe proteger el libro interno y liquidar los movimientos externos mediante un custodio seleccionado, para un piloto productivo con fondos reales. | Transferencias internas atómicas; compras, depósitos y retiros externos mediante proveedor real y conciliación. Desarrollo y validación usan sandbox/datos aislados. |
 | ADR008 | Asistencia conversacional y análisis de riesgo desacoplado | DA08 Resiliencia asíncrona, DA09 Uso responsable de IA, DA10 Calidad del análisis | La IA aporta asistencia y señales de riesgo sin introducir latencia o autoridad sobre el libro y las cuentas. | Chat acotado y separado; análisis asíncrono desde outbox durable; alertas no vinculantes, evaluadas y sujetas a revisión administrativa. |
 | ADR009 | Autenticación de API con JWT y refresh rotatorio | DA03 Seguridad | La API REST y la SPA requieren autenticación interoperable y sesiones renovables con revocación. | Contraseña con Argon2id, JWT de acceso breve y refresh token rotatorio en cookie HttpOnly/Secure; secretos de refresh persistidos como hash. |
 | ADR010 | PostgreSQL, libro inmutable y proyección transaccional de saldos | DA01 Consistencia, DA07 Libro y custodia | El libro requiere auditoría, idempotencia y débitos/créditos atómicos bajo concurrencia. | PostgreSQL como motor; hosting por decidir. Libro de doble partida inmutable y saldo disponible actualizado en la misma transacción; transferencias internas sin comisión e idempotentes. |
@@ -70,7 +70,7 @@ ADR significa Architecture Decision Record (Registro de Decisión Arquitectónic
 
 **Justificación.** El driver DA02 (Rendimiento) exige tiempos de respuesta adecuados bajo alta concurrencia. Las consultas repetitivas pueden servirse desde una vista temporal de caché, reduciendo carga sin hacer del caché la fuente autoritativa del saldo ni usarlo para aprobar movimientos.
 
-**Resultado.** Caché derivada para lecturas frecuentes; tecnología por seleccionar. La validación de fondos y la contabilización se realizan contra el libro de saldos.
+**Resultado.** La estrategia objetivo es una caché derivada para lecturas frecuentes; tecnología y política de invalidación por seleccionar. No está implementada en el backend actual. La validación de fondos y la contabilización se realizan contra PostgreSQL.
 
 ---
 
@@ -80,7 +80,7 @@ ADR significa Architecture Decision Record (Registro de Decisión Arquitectónic
 
 **Justificación.** El driver DA04 (Servicios externos) obliga a comunicarse con la pasarela de pagos y el proveedor de criptomonedas. Acoplar los casos de uso directamente a los SDK dificultaría cambiar de proveedor o simularlos en pruebas.
 
-**Resultado.** Contratos e interfaces de pago y criptomonedas con adaptadores específicos.
+**Resultado.** La integración objetivo usará puertos/adaptadores; no hay adaptadores de pagos o custodia implementados en el backend actual. Los proveedores y sus condiciones para producción están pendientes de selección y validación.
 
 ---
 
@@ -100,28 +100,29 @@ ADR significa Architecture Decision Record (Registro de Decisión Arquitectónic
 
 **Justificación.** El driver DA06 (Mantenibilidad) exige que las reglas de negocio estén aisladas de los detalles tecnológicos. Clean Architecture garantiza esa separación mediante la regla de dependencias hacia el dominio.
 
-**Resultado.** Capas de Dominio, Aplicación, Infraestructura y Presentación.
+**Resultado.** Clean Architecture es el enfoque objetivo. La implementación actual separa API y módulos, pero aún concentra SQL y parte de la orquestación en servicios; falta completar la separación de Presentación, Aplicación, Dominio e Infraestructura.
 
 ---
 
 ### ADR007 - Libro interno de saldos con fondos agrupados en un proveedor custodial
 
-**Estado.** Aceptada para el modelo académico; la operación con activos reales queda fuera del alcance y requiere una decisión posterior.
+**Estado.** Aceptada como modelo de negocio objetivo para el piloto productivo con fondos reales. La integración operativa no está implementada y depende de completar las condiciones de salida indicadas en este ADR.
 
-**Decisión.** QuillaCoin mantiene un libro interno de saldos por usuario y activo. En el modelo objetivo, los fondos externos se mantienen agrupados bajo un proveedor custodial, sin que QuillaCoin guarde las claves privadas de los usuarios. En la primera fase, el proveedor y los movimientos se simulan en sandbox o testnet, sin dinero ni criptoactivos reales.
+**Decisión.** QuillaCoin mantiene un libro interno de saldos por usuario y activo; los fondos externos del piloto se mantienen agrupados bajo un proveedor custodial seleccionado y validado. QuillaCoin no guarda las claves privadas de los usuarios. Desarrollo y validación operan con sandbox, simuladores y datos aislados. La producción deberá utilizar los servicios reales del custodio y de pagos una vez superadas las condiciones de salida. El backend actual solo tiene el activo local `TST` y no implementa fondeo ni liquidación externa.
 
 Una transferencia entre usuarios de QuillaCoin genera un débito y un crédito internos, registrados atómicamente en el libro; no invoca al proveedor ni crea una transacción blockchain. Un retiro externo es un flujo separado: se registra con un identificador idempotente y estados, se solicita al proveedor y se reconcilia con el resultado que este informe. El caché puede acelerar consultas, pero no es la fuente de verdad para fondos disponibles.
 
 **Drivers.** DA01 (Consistencia), DA04 (Integración con servicios externos) y DA07 (Libro y custodia).
 
-**Justificación.** Separar los movimientos internos de la liquidación externa reduce dependencias remotas dentro de la operación contable crítica y hace posible probar concurrencia sin fondos reales. El libro interno ofrece un registro propio y auditable, mientras que el proveedor abstrae la custodia externa.
+**Justificación.** Separar los movimientos internos de la liquidación externa reduce dependencias remotas dentro de la operación contable crítica. El libro interno ofrece un registro propio y auditable, mientras que el proveedor abstrae la custodia externa. La idoneidad del libro, la custodia y la conciliación debe verificarse antes de procesar fondos reales.
 
 **Consecuencias y pendientes.**
 
 - Los débitos y créditos internos deben persistirse en una transacción atómica y evitar saldos negativos y operaciones duplicadas.
 - Las solicitudes externas pueden tener resultados tardíos o inciertos; se requieren estados, reintentos idempotentes y reconciliación antes de considerarlas finales.
-- No se ha seleccionado un proveedor. Antes de operar con fondos reales se deberán validar sus capacidades y condiciones para cuentas agrupadas, retiros y operación en Perú, además de los requisitos legales y regulatorios aplicables.
-- Los activos digitales, la pasarela peruana, el hosting de PostgreSQL, el caché y la política de promoción a producción siguen por definir.
+- No se ha seleccionado el custodio ni la pasarela. Antes del piloto se deberán validar sus capacidades para cuentas agrupadas, depósitos, retiros, conciliación, gestión de incidentes y operación en Perú, junto con los requisitos legales y regulatorios aplicables.
+- Los activos digitales, el hosting de PostgreSQL, el caché, los controles operativos y la política de promoción a producción siguen por definir.
+- La implementación actual no debe conectarse a fondos reales: carece de integración custodial, compras, depósitos, retiros, reconciliación y controles operativos de producción.
 
 ---
 

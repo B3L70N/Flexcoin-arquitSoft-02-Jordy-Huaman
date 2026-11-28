@@ -58,7 +58,7 @@ flowchart TB
     ModSal -->|Verifica fondos| ModCom
     ModSal -->|Verifica fondos| ModTrans
 
-    ModCom -->|Registra crédito tras confirmar el flujo simulado| ModSal
+    ModCom -->|Registra crédito tras confirmar pago y adquisición del proveedor| ModSal
     ModCom -->|Solicita cobro| ModPag
     ModCom -->|Solicita adquisición de cripto| Proveedor
 
@@ -106,3 +106,7 @@ flowchart TB
     style Proveedor fill:#bdc3c7,stroke:#2c3e50,color:#000000
     style IA fill:#bdc3c7,stroke:#2c3e50,color:#000000
 ```
+
+## Estado respecto al backend actual
+
+Este diagrama describe la arquitectura objetivo del producto, no un inventario de componentes ya desplegados. El backend existente implementa API Express, autenticación, consulta de saldos y transferencias con PostgreSQL. El worker, la caché, compras/pagos, retiros, notificaciones, chat, IA y sus integraciones son componentes planificados y aún no están implementados. El objetivo sigue siendo un piloto de producción con fondos reales tras seleccionar y validar los proveedores y controles necesarios.

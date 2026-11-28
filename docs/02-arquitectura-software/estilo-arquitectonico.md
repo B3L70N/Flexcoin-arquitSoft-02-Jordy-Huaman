@@ -10,7 +10,11 @@ Definir el estilo arquitectónico del sistema QuillaCoin y representar su estruc
 
 **Monolito modular con arquitectura en capas y worker asíncrono complementario.**
 
-La API principal se organiza en módulos independientes y capas bien definidas. Un proceso worker ejecuta análisis de riesgo en segundo plano desde eventos durables; comparte el modelo y los contratos del backend, pero puede desplegarse y escalarse independientemente. No convierte los módulos de negocio en microservicios.
+La arquitectura objetivo organiza la API principal en módulos independientes y capas bien definidas. Un proceso worker ejecutará análisis de riesgo en segundo plano desde eventos durables; compartirá el modelo y los contratos del backend, pero podrá desplegarse y escalarse independientemente. No convierte los módulos de negocio en microservicios.
+
+### Estado de implementación
+
+El backend actual ya ejecuta una API Node.js + Express como monolito modular con módulos de autenticación, saldos y transferencias, y persiste en PostgreSQL. Clean Architecture está parcialmente aplicada: la separación de casos de uso, dominio y adaptadores/repositorios aún está pendiente. No están implementados el worker, el caché ni las integraciones de pagos y custodia. El [backend](../../tegnologias/backend/README.md) documenta las rutas y límites de la versión actual. Esta diferencia entre arquitectura objetivo y código existente no cambia el objetivo de producto: un piloto de producción con fondos reales, condicionado a completar los controles e integraciones pendientes.
 
 ---
 
@@ -46,7 +50,7 @@ La API principal se organiza en módulos independientes y capas bien definidas. 
 | 2. Saldos y libro | Mantiene los movimientos internos autoritativos y expone saldos derivados; el caché solo acelera lecturas. |
 | 3. Compras | Órdenes de compra y confirmación con la pasarela de pagos. |
 | 4. Transferencias | Movimientos contables atómicos entre usuarios; no llaman al proveedor ni a la blockchain. |
-| 5. Operaciones | Historial, retiros externos con estados y depósitos simulados en la primera fase. |
+| 5. Operaciones | Historial, depósitos y retiros externos con estados y conciliación con el proveedor. |
 | 6. Pagos | Cobro mediante la pasarela de pago. |
 | 7. Notificaciones | Avisos al usuario sobre el estado de sus operaciones. |
 | 8. Integridad transaccional | Garantías de concurrencia aplicadas al libro por el almacenamiento autoritativo; no es un bloqueo en memoria. |
@@ -60,8 +64,8 @@ La API principal se organiza en módulos independientes y capas bien definidas. 
 | Sistema | Propósito |
 |---------|-----------|
 | Pasarela de pagos | Procesar pagos para la compra de criptomonedas. |
-| Proveedor custodial de criptomonedas | Mantener fondos agrupados y procesar adquisiciones/retiros externos; en la fase académica se usa un adaptador simulado. |
-| Red blockchain | Liquidar retiros externos bajo responsabilidad del proveedor cuando corresponda; QuillaCoin no se integra directamente en la fase inicial. |
+| Proveedor custodial de criptomonedas | Mantener fondos agrupados y procesar adquisiciones/depósitos/retiros externos mediante integración productiva; proveedor y condiciones por seleccionar. |
+| Red blockchain | Liquidar retiros externos bajo responsabilidad del proveedor cuando corresponda; QuillaCoin no se integra directamente en el modelo inicial. |
 | Servicio de notificaciones | Informar al usuario sobre el estado de sus operaciones. |
 | Proveedor de IA | Producir respuestas o evaluaciones a través de un adaptador; proveedor por seleccionar y sujeto a minimización de datos. |
 
@@ -77,7 +81,7 @@ Esto significa que:
 - La capa de **Lógica de negocio** del estilo corresponde a las capas de **Aplicación + Dominio** del enfoque.
 - La capa de **Datos** del estilo corresponde a la capa de **Infraestructura** del enfoque.
 
-El detalle completo del enfoque se documenta en `arquitectura/enfoque/enfoque-arquitectonico.md`.
+El detalle completo del enfoque se documenta en `enfoque-arquitectonico.md`.
 
 ---
 
@@ -89,8 +93,8 @@ El detalle completo del enfoque se documenta en `arquitectura/enfoque/enfoque-ar
 ```mermaid
 flowchart TD
     subgraph Presentacion ["Presentación (capa externa)"]
-        P1[Componentes Angular]
-        P2[Servicios de estado]
+        P1[Frontend SPA: tecnología por definir]
+        P2[Estado de interfaz]
     end
 
     subgraph Aplicacion ["Aplicación (casos de uso)"]

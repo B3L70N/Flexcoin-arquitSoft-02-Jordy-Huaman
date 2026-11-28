@@ -1,6 +1,10 @@
 # QuillaCoin backend
 
-Backend inicial del monolito modular: autenticación, consulta de saldos y transferencias internas simuladas. No procesa dinero ni criptoactivos reales y no integra compras, retiros, custodios ni proveedores de IA.
+## Estado de esta implementación
+
+Este backend implementa parcialmente el monolito modular: autenticación, consulta de saldos y transferencias internas usando PostgreSQL. El objetivo del producto es un piloto de producción con fondos y criptoactivos reales; esta versión todavía no es apta para ello: usa únicamente el activo local simulado `TST`, no incluye fondeo ni integra pasarelas de pago o custodios, y no implementa depósitos ni retiros. No conectar esta versión a fondos reales.
+
+El objetivo de producción requiere completar las integraciones, conciliación, seguridad, operación, observabilidad, recuperación y validaciones legales/regulatorias aplicables antes de habilitar fondos.
 
 ## Requisitos
 
@@ -31,7 +35,7 @@ La API escucha en `http://localhost:3000`; `GET /health` comprueba el proceso y 
 | `GET` | `/api/v1/saldos` | Bearer JWT |
 | `POST` | `/api/v1/transferencias` | Bearer JWT + `Idempotency-Key` |
 
-El cuerpo de transferencia es `{"destinoId":"<uuid>","activo":"TST","montoUnidades":"10"}`. Las cuentas nuevas tienen saldo cero; el fondeo de prueba y la compra simulada todavía no forman parte de esta entrega.
+El cuerpo de transferencia es `{"destinoId":"<uuid>","activo":"TST","montoUnidades":"10"}`. Las cuentas nuevas tienen saldo cero; la función de fondeo no está implementada.
 
 ## Verificación
 
@@ -44,12 +48,12 @@ Las pruebas de integración transaccionales usan una base PostgreSQL dedicada cu
 
 ```powershell
 docker compose exec -T postgres createdb -U quilla quillacoin_test
-$env:DATABASE_URL='postgresql://quilla:quilla@localhost:5432/quillacoin_test'
+$env:DATABASE_URL='postgresql://quilla:quilla@localhost:5433/quillacoin_test'
 npm run migrate
 $env:RUN_DATABASE_TESTS='true'
 npm test
 ```
 
-La suite borra al finalizar únicamente los usuarios y registros que ella misma crea.
+La suite usa una base dedicada cuyo esquema puede eliminarse al finalizar. El entorno de pruebas debe tener un nombre terminado en `_test`.
 
 Antes de usarlo, cambia `JWT_ACCESS_SECRET` y configura `APP_ORIGIN`. En despliegues HTTPS, `COOKIE_SECURE=true` es obligatorio. La clave de acceso y la contraseña de PostgreSQL del Compose son solo para desarrollo local.

@@ -26,7 +26,7 @@ flowchart TB
     Admin["👤 Administrador<br/>[Persona]<br/>Gestiona usuarios y supervisa operaciones"]
     IAAdmin["👤 Administrador autorizado<br/>[Rol de revisión de riesgo]<br/>Revisa alertas generadas por el análisis"]
 
-    QuillaCoin["💰 QuillaCoin<br/>[Sistema de software]<br/>Mantiene un libro interno de saldos; en la fase académica opera solo en sandbox/testnet"]
+    QuillaCoin["💰 QuillaCoin<br/>[Sistema de software]<br/>Producto objetivo: piloto en Perú con libro interno y fondos reales bajo custodia externa"]
 
     Pasarela["💳 Pasarela de pago<br/>[Sistema externo]<br/>Procesa los pagos para la compra de criptomonedas"]
     Proveedor["🪙 Proveedor custodial de criptomonedas<br/>[Sistema externo]<br/>Mantiene fondos agrupados y procesa retiros externos; integración por seleccionar"]
@@ -54,6 +54,8 @@ flowchart TB
 ```
 
 ---
+
+> **Estado del producto:** este contexto representa el objetivo de producción. El backend actual solo soporta autenticación, consulta de saldos y transferencias con el activo local simulado `TST`; no integra aún pagos ni custodia. Desarrollo y validación usan sandbox/datos aislados. No se conectarán fondos reales hasta superar las condiciones de salida indicadas abajo.
 
 ## 3. Personas (usuarios)
 
@@ -101,7 +103,7 @@ flowchart TB
 |---|---|---|
 | 1 | Los sistemas externos se integran mediante sus API REST | Es el mecanismo que ofrecen los proveedores y no requiere acceso a sus bases de datos |
 | 2 | QuillaCoin **no almacena datos de tarjetas** | Los datos de pago los procesa la pasarela; se reduce el riesgo de seguridad |
-| 3 | QuillaCoin mantiene un libro interno; el proveedor custodial agrupa los fondos externos | QuillaCoin no guarda claves privadas; en la fase académica se simulan el libro, el proveedor y los movimientos, sin fondos reales |
+| 3 | QuillaCoin mantiene un libro interno; el proveedor custodial agrupa los fondos externos reales del piloto | QuillaCoin no guarda claves privadas; proveedores y movimientos se simulan solo en desarrollo y validación |
 | 4 | Los sistemas externos no se modifican | Son de terceros; QuillaCoin se adapta a ellos (patrón Adapter) |
 
 ### Pendientes por definir
@@ -109,10 +111,10 @@ flowchart TB
 | Tema | Detalle |
 |---|---|
 | Canal de notificaciones | El módulo Notificaciones avisa al usuario el estado de sus operaciones; falta definir si será correo, SMS o push. Cuando se defina, se agregará como sistema externo |
-| Operación con fondos reales | Validar proveedor, condiciones de custodia agrupada, capacidades de retiro, obligaciones aplicables en Perú y criterios antes de salir de sandbox/testnet |
+| Preparación del piloto productivo | Seleccionar y validar proveedores, custodia agrupada, pagos, depósitos, retiros, conciliación, seguridad, operación y requisitos legales/regulatorios aplicables en Perú |
 | Proveedores y activos | Seleccionar una pasarela disponible en Perú para pagos en PEN y los activos digitales compatibles; verificar tarifas, mínimos y condiciones |
 | Selección de activos | Elegir activos disponibles para el mercado peruano y el proveedor seleccionado, considerando liquidez, mínimos y comisiones de operación y retiro; el precio unitario no es el único criterio |
 | Despliegue, base de datos y caché | PostgreSQL está elegido como motor; decidir hosting del backend y de la base, y tecnología de caché. Cloudflare como DNS/CDN/protección y el caché no serán fuente de verdad de saldos |
-| Despliegue CI/CD | Definir entornos, verificaciones y política de promoción; la automatización forma parte del alcance previsto |
+| Despliegue CI/CD | Definir entornos, verificaciones, aprobaciones y política de promoción; la automatización forma parte del alcance del piloto |
 | IA y privacidad | Seleccionar proveedor, validar condiciones de tratamiento/retención, datos permitidos y metas del chat/análisis |
 | Revisión de alertas | Definir señales, niveles, responsables, procedimiento de revisión y retención de auditoría; la IA no bloquea cuentas |

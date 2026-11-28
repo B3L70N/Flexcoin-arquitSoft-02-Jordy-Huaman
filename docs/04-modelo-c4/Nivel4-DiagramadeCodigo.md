@@ -9,6 +9,8 @@
 
 Mostrar una propuesta de organización para el flujo **Transferir internamente activos entre usuarios**. Esta operación solo cambia el libro de saldos de QuillaCoin. Los retiros externos son otro flujo: se registran con estados y se solicitan al proveedor custodial.
 
+> **Estado del código:** este diagrama muestra las clases objetivo, no clases ya presentes en el repositorio. La implementación actual usa `src/modules/transfers/transfers.routes.ts` y `transfers.service.ts`; la ruta valida HTTP y el servicio accede directamente al pool PostgreSQL. El caso de uso, la entidad, el puerto `TransferenciaRepository` y su adaptador diagramados aún deben separarse como parte de Clean Architecture.
+
 El chat y el worker de análisis de riesgo son capacidades separadas, descritas en ADR008 y en el C4 de niveles 2 y 3; no forman parte de esta secuencia de transferencia.
 
 | Aspecto | Descripción |
@@ -215,7 +217,7 @@ sequenceDiagram
 | 7 | Caso de uso a `TransferenciaController` | Devuelve el resultado confirmado o el rechazo de fondos |
 | 8 | `TransferenciaController` a cliente web | Responde `201 Created` con el identificador, estado, activo y monto; reintentos idénticos retornan el resultado original |
 
-El proveedor custodial y la blockchain **no participan** en esta secuencia. Un retiro externo es un caso de uso distinto, inicialmente simulado, que guarda su estado antes de consultar al proveedor y reconcilia respuestas posteriores.
+El proveedor custodial y la blockchain **no participan** en esta secuencia. Un retiro externo es un caso de uso distinto que guarda su estado antes de consultar al proveedor y reconcilia respuestas posteriores. Los retiros aún no están implementados; el objetivo de producción los integrará con el custodio seleccionado, mientras desarrollo y validación usarán sandbox.
 
 ---
 

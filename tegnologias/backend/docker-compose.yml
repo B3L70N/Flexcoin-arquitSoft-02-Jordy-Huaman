@@ -17,3 +17,4 @@ services:
 
 volumes:
   quillacoin-postgres:
+  

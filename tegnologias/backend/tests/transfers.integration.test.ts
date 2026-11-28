@@ -46,20 +46,9 @@ const suite = describe.skipIf(!enabled)("PostgreSQL transfer integration", () =>
     if (!pool) {
       return;
     }
-
-    const transfers = await pool.query<{ id: string }>(
-      `SELECT id FROM transfers
-       WHERE source_account_id = ANY($1::uuid[]) OR destination_account_id = ANY($1::uuid[])`,
-      [accountIds],
-    );
-    const transferIds = transfers.rows.map((row) => row.id);
-    await pool.query("DELETE FROM outbox_events WHERE aggregate_id = ANY($1::uuid[])", [transferIds]);
-    await pool.query("DELETE FROM ledger_entries WHERE transfer_id = ANY($1::uuid[])", [transferIds]);
-    await pool.query("DELETE FROM transfers WHERE id = ANY($1::uuid[])", [transferIds]);
-    await pool.query("DELETE FROM idempotency_records WHERE user_id = ANY($1::uuid[])", [userIds]);
-    await pool.query("DELETE FROM accounts WHERE id = ANY($1::uuid[])", [accountIds]);
-    await pool.query("DELETE FROM refresh_tokens WHERE user_id = ANY($1::uuid[])", [userIds]);
-    await pool.query("DELETE FROM users WHERE id = ANY($1::uuid[])", [userIds]);
+    await pool.query("DROP SCHEMA public CASCADE");
+    await pool.query("CREATE SCHEMA public");
+    await pool.query("GRANT ALL ON SCHEMA public TO public");
     await pool.end();
   });
 

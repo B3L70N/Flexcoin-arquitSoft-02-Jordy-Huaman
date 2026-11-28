@@ -1,6 +1,6 @@
 # Diseño interno de módulos
 
-> **Estado:** propuesta académica; no describe código implementado ni habilita operaciones con fondos reales.
+> **Estado:** arquitectura objetivo de un producto destinado a un piloto productivo con fondos reales. La implementación actual es parcial y no está habilitada para procesarlos.
 >
 > **Modelo:** libro interno de saldos con fondos agrupados en un proveedor custodial.
 >
@@ -11,15 +11,28 @@
 Este documento describe las responsabilidades y límites de los módulos del backend. La transferencia interna y el retiro externo son casos de uso distintos:
 
 - Una **transferencia interna** mueve saldo entre dos usuarios de QuillaCoin, actualizando el libro autoritativo en una operación atómica. No llama al proveedor custodial ni a una blockchain.
-- Un **retiro externo** solicita al proveedor custodial enviar activos a un destino externo. Tiene su propio registro, estados, clave de idempotencia y reconciliación; inicialmente se simula en sandbox/testnet.
+- Un **retiro externo** solicita al proveedor custodial enviar activos a un destino externo. Tendrá su propio registro, estados, clave de idempotencia y reconciliación. El backend actual no implementa retiros; desarrollo/validación usarán sandbox y producción el proveedor real seleccionado.
 
-La custodia, los movimientos y los saldos de la primera fase son simulados. No se manejan fondos ni claves privadas reales. Se elige PostgreSQL como motor; el proveedor/hosting de la base, el runtime de despliegue y el mecanismo de caché siguen pendientes.
+El modelo de producción usa un libro interno y custodia externa agrupada; QuillaCoin no almacena claves privadas de usuarios. Desarrollo y validación se mantienen aislados con sandbox, simuladores y datos no productivos. El backend actual solo tiene el activo local simulado `TST` y no implementa depósitos, compras, pagos ni retiros. PostgreSQL es el motor elegido; su hosting y la caché siguen pendientes.
+
+### Estado de la implementación actual
+
+| Capacidad | Estado y ubicación |
+|---|---|
+| API HTTP y manejo de errores | Implementados en `tegnologias/backend/src/app.ts` y `src/server.ts`. |
+| Registro, login, refresh y perfil | Implementados parcialmente en `src/modules/auth/`; las rutas de refresh/logout validan `Origin` y usan cookie protegida. |
+| Consulta de saldos | Implementada en `src/modules/balances/balances.routes.ts`. |
+| Transferencia interna | Implementada en `src/modules/transfers/`; el servicio contiene SQL y coordina la transacción PostgreSQL, idempotencia, apuntes y outbox. |
+| Clean Architecture completa | Pendiente: faltan capas explícitas de dominio, casos de uso y puertos/repositorios desacoplados de Express/`pg`. |
+| Compras, depósitos, retiros, pagos, chat, notificaciones, worker y caché | No implementados. |
+
+El objetivo de producción con fondos reales requiere completar la arquitectura y las integraciones, además de superar las condiciones de salida operativas, de seguridad y regulatorias. Las pruebas locales/sandbox no sustituyen esa preparación.
 
 El diagrama C4 de Nivel 4 contiene el detalle de clases y secuencia para la transferencia interna: [`Nivel4-DiagramadeCodigo.md`](../../04-modelo-c4/Nivel4-DiagramadeCodigo.md). Las decisiones de custodia, IA, autenticación y libro están en [ADR007–ADR010](../../01-analisis-del-sistema/07-decisiones-arquitectonicas.md).
 
 ## 2. Organización propuesta
 
-La separación por módulos es lógica; la forma de despliegue objetivo sigue siendo un monolito modular.
+La separación por módulos es lógica; la forma de despliegue objetivo sigue siendo un monolito modular. El siguiente árbol describe el diseño objetivo, no la estructura completa que existe hoy.
 
 ```text
 src/
@@ -48,11 +61,11 @@ src/
 | `notificaciones` | Comunica cambios de estado; no decide si una operación financiera fue confirmada. |
 | `asistencia` | Atiende el chat mediante la API. Consulta información de cuenta solo por casos de uso autorizados; no tiene herramientas para ejecutar operaciones financieras. |
 | `workers/analisis-riesgo` | Consume eventos durables del outbox/cola, aplica reglas y/o consulta un proveedor de IA, y persiste alertas no vinculantes para revisión. Se ejecuta fuera del proceso HTTP. |
-| Adaptadores externos | Implementan contratos para pagos y custodia. En el alcance inicial son simuladores; el proveedor real no está seleccionado. |
+| Adaptadores externos | Implementarán contratos para pagos y custodia. El backend aún no tiene esos adaptadores; proveedor real por seleccionar y sandbox/simuladores para desarrollo y validación. |
 
 ## 3. Dependencias entre capas
 
-Cada módulo aplica Clean Architecture: Presentación invoca Aplicación; Aplicación coordina reglas y contratos del Dominio; Infraestructura implementa dichos contratos. Las dependencias del dominio no apuntan a frameworks, almacenamiento ni SDK de proveedores.
+El diseño objetivo aplica Clean Architecture: Presentación invoca Aplicación; Aplicación coordina reglas y contratos del Dominio; Infraestructura implementa dichos contratos. En el backend actual esta organización está pendiente: los servicios aún acceden directamente a PostgreSQL y no existen todas las capas, entidades y puertos descritos. Las dependencias del dominio del diseño objetivo no deben apuntar a frameworks, almacenamiento ni SDK de proveedores.
 
 ```mermaid
 flowchart LR
@@ -61,14 +74,14 @@ flowchart LR
     I[Infraestructura / adaptadores y repositorios] -. implementa contratos .-> D
     A --> L[Puerto del libro autoritativo]
     R[Casos de uso de retiros] --> C[Puerto del proveedor custodial]
-    C -. implementado por .-> S[Adaptador simulado sandbox/testnet]
+    C -. implementado en desarrollo por .-> S[Adaptador sandbox/simulado; producción usa proveedor seleccionado]
 ```
 
-La raíz de composición conecta las implementaciones concretas. El backend usa Node.js + Express como referencia y PostgreSQL como motor; hosting, caché y proveedores de IA siguen por seleccionar y deben validarse frente a las garantías operativas y de privacidad requeridas.
+La raíz de composición debe conectar las implementaciones concretas. El backend actual usa Node.js + Express y PostgreSQL; hosting, caché y proveedores de IA siguen por seleccionar. La composición actual no implementa todavía los puertos/adaptadores descritos por el diseño objetivo.
 
 ## 4. Asistencia conversacional
 
-El frontend envía preguntas al backend autenticado. La API incorpora al contexto únicamente información general de ayuda y, cuando corresponda, datos operativos del propio usuario obtenidos mediante casos de uso existentes. No se expone al modelo una conexión directa a la base de datos ni se habilitan herramientas que ejecuten compras, transferencias, retiros, cambios de permisos o bloqueos.
+**Capacidad prevista; no implementada en el backend actual.** El frontend enviará preguntas al backend autenticado. La API incorporará al contexto únicamente información general de ayuda y, cuando corresponda, datos operativos del propio usuario obtenidos mediante casos de uso autorizados. No se expondrá al modelo una conexión directa a la base de datos ni se habilitarán herramientas que ejecuten compras, transferencias, retiros, cambios de permisos o bloqueos.
 
 El proveedor se integra mediante un puerto/adaptador. Se limita el tamaño y frecuencia de las consultas, se evita enviar credenciales, secretos y datos personales innecesarios, y se trata el texto del usuario como entrada no confiable. Si el servicio de IA falla o demora, el chat informa que no puede responder; las funciones financieras siguen disponibles.
 
@@ -76,11 +89,11 @@ El proveedor se integra mediante un puerto/adaptador. Se limita el tamaño y fre
 
 El módulo `usuarios` gestiona registro y autenticación con correo y contraseña. La contraseña se guarda exclusivamente como hash Argon2id. El JWT de acceso es de vida corta y el cliente lo conserva solo en memoria; el refresh token rota en cada renovación, viaja en cookie `HttpOnly`, `Secure` y con `SameSite` apropiado, y su hash se persiste para poder revocarlo. El cierre de sesión revoca el refresh token. Los endpoints mínimos son `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout` y `GET /api/v1/auth/me`.
 
-Las rutas que usan refresh cookie deben protegerse frente a CSRF. El middleware valida firma, expiración y estado de cuenta del JWT y coloca el `usuarioId` autenticado en el contexto de la petición. La API nunca toma la identidad de origen financiera del body. Verificación de correo, recuperación de contraseña y expiraciones exactas quedan pendientes antes de implementar esas funciones.
+Las rutas que usan refresh cookie se protegen frente a CSRF validando el `Origin` permitido. El middleware valida firma, expiración y estado de cuenta del JWT y coloca el `usuarioId` autenticado en el contexto de la petición. La API nunca toma la identidad de origen financiera del body. Verificación de correo y recuperación de contraseña no están implementadas; las expiraciones actuales son 15 minutos para el access token y 30 días para el refresh token.
 
 ## 6. Transferencia interna
 
-El caso de uso toma la identidad de origen de la sesión autenticada, valida el destinatario, el activo y el monto, y entrega la operación al libro. El cliente no puede elegir arbitrariamente el usuario de origen.
+El endpoint toma la identidad de origen de la sesión autenticada, valida el destinatario, el activo y el monto, y entrega la operación al servicio transaccional. En la implementación actual, esta orquestación vive en la ruta y el servicio PostgreSQL; aún no existe un caso de uso ni una entidad de dominio separados.
 
 La persistencia debe comprobar fondos e idempotencia y registrar el débito, el crédito, la actualización de los saldos y la transferencia como una única transacción PostgreSQL. Si falla cualquier paso, no queda un movimiento parcial. Las cuentas involucradas se serializan con escrituras condicionales o bloqueos de fila en orden determinista; no se usan bloqueos en memoria.
 
@@ -90,7 +103,7 @@ En éxito devuelve `201 Created` con `transferenciaId`, `estado`, `activo` y `mo
 
 Los importes no se calculan con números binarios de punto flotante: se expresan en unidades mínimas enteras del activo y se transportan como cadenas decimales. La precisión y límites por activo se definen en el catálogo. En PostgreSQL se propone `NUMERIC(38,0)` para unidades enteras; el esquema final y las restricciones se validarán con los controladores y pruebas. El caché puede servir lecturas derivadas, pero no autoriza débitos ni es fuente de verdad del saldo disponible.
 
-El esquema lógico mínimo comprende:
+El esquema lógico implementado comprende:
 
 | Tabla lógica | Datos/garantías |
 |---|---|
@@ -100,23 +113,23 @@ El esquema lógico mínimo comprende:
 | `idempotency_records` | Clave única por usuario/operación, hash de solicitud y respuesta HTTP original, incluidos rechazos terminales como fondos insuficientes. Errores de autenticación/validación no crean registro; fallos técnicos revierten la reserva. |
 | `outbox_events` | Evento pendiente de análisis insertado en la misma transacción; estado de procesamiento y reintentos. |
 
-Una corrección se registra con apuntes compensatorios; no se actualizan ni eliminan apuntes confirmados. La proyección de `accounts` se actualiza en la misma transacción que el libro y debe poder reconciliarse contra `ledger_entries`.
+Una corrección se registra con apuntes compensatorios; no se actualizan ni eliminan apuntes confirmados. La proyección de `accounts` se actualiza en la misma transacción que el libro. Antes de producción deben implementarse y operarse procesos de conciliación/reconstrucción de saldos y alertas ante diferencias.
 
 Al confirmar la transferencia, el evento requerido para análisis se inserta en `outbox_events` en la misma transacción del libro. Si no puede persistirse el evento, se revierte la transferencia. El worker procesa fuera de la ruta HTTP y usa identificadores idempotentes para tolerar reintentos.
 
-## 7. Análisis asíncrono de riesgo
+## 7. Análisis asíncrono de riesgo (previsto; no implementado)
 
 Inicialmente, el worker analiza transferencias internas confirmadas que tengan un evento en el outbox. Reclama los eventos pendientes, construye un conjunto minimizado de señales —preferentemente atributos derivados y seudónimos, no identificadores personales directos— y ejecuta reglas deterministas y/o solicita una evaluación al proveedor de IA. El resultado contiene una alerta o puntuación no vinculante, referencia al evento, señales resumidas, versión del analizador y estado de revisión. No demuestra por sí solo fraude.
 
 Los errores temporales se reintentan; los eventos no procesables deben quedar visibles para recuperación manual. El procesamiento es idempotente para no duplicar alertas. El worker no accede a claves ni firma movimientos, y no puede suspender usuarios ni rechazar operaciones. Las medidas sobre cuentas se realizan únicamente a través de funciones administrativas autorizadas y auditadas.
 
-## 8. Retiro externo
+## 8. Retiro externo (previsto; no implementado)
 
-El retiro tiene un flujo independiente de la transferencia interna:
+**Capacidad prevista; no implementada.** El retiro tendrá un flujo independiente de la transferencia interna:
 
 1. Validar usuario, activo, monto y destino externo.
 2. Registrar la solicitud con una clave idempotente y un estado inicial antes de invocar al adaptador.
-3. Enviar la solicitud al proveedor custodial simulado.
+3. En desarrollo/validación, enviar la solicitud al sandbox o simulador; en producción, al proveedor custodial seleccionado.
 4. Persistir la respuesta o mantener un estado pendiente cuando el resultado sea incierto.
 5. Reconciliar el estado con el proveedor antes de tratarlo como final y comunicar el resultado.
 
@@ -125,7 +138,7 @@ Los reintentos no deben crear retiros duplicados. QuillaCoin no envía transacci
 ## 9. Decisiones aún abiertas
 
 - Proveedor de pagos disponible para Perú y sus tarifas, límites y condiciones.
-- Proveedor custodial y disponibilidad de sandbox/testnet.
+- Proveedor custodial de producción, disponibilidad de sandbox, activos, redes y condiciones de operación.
 - Activos admitidos, redes, precisión, mínimos, liquidez y comisiones.
 - Proveedor/hosting de PostgreSQL, copias de seguridad y monitoreo.
 - Duración del JWT, verificación de correo, recuperación de contraseña y política de bloqueo de intentos.

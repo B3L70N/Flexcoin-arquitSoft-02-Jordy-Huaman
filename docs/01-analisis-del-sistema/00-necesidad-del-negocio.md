@@ -8,9 +8,9 @@ Describir el problema o necesidad que da origen al sistema QuillaCoin, antes de 
 
 ## Contexto
 
-QuillaCoin es una plataforma académica orientada inicialmente a usuarios ubicados en Perú. El primer alcance se ejecutará en sandbox o testnet, sin pagos ni criptoactivos reales. Los medios de pago locales se evaluarán para operar en soles peruanos (PEN); los proveedores y activos digitales compatibles aún están por seleccionar.
+QuillaCoin es una plataforma orientada inicialmente a usuarios ubicados en Perú. El objetivo del producto es llegar a un piloto de producción de aproximadamente dos meses que opere con pagos y criptoactivos reales. Los pagos se expresarán en soles peruanos (PEN); los proveedores y activos digitales compatibles aún están por seleccionar.
 
-El modelo objetivo usa un libro de saldos propio de QuillaCoin y fondos agrupados en una cuenta de un proveedor custodial. En la primera etapa ambos lados se simulan mediante adaptadores de sandbox; no se guardan claves privadas de usuarios en QuillaCoin. El caso toma como referencia el incidente de Flexcoin en 2014, que motiva priorizar la consistencia y el control de concurrencia.
+El modelo objetivo usa un libro de saldos propio de QuillaCoin y fondos agrupados bajo un proveedor custodial. QuillaCoin no almacenará claves privadas de usuarios. Los entornos locales y de validación usarán datos y servicios simulados o sandbox; producción deberá integrar proveedores reales y controles acordes con la custodia de fondos. El caso toma como referencia el incidente de Flexcoin en 2014, que motiva priorizar la consistencia y el control de concurrencia.
 
 ---
 
@@ -32,7 +32,7 @@ Y debe hacerlo garantizando que **las operaciones concurrentes no generen incons
 
 ## Necesidad arquitectónica
 
-La fase académica valida estos flujos con proveedores simulados, sin dinero ni criptoactivos reales. Cualquier paso posterior a operaciones reales requerirá seleccionar y validar proveedores, sus condiciones de uso y los requisitos aplicables en Perú.
+El piloto productivo con fondos reales es el objetivo del producto, no una capacidad del backend actual. Antes de habilitarlo se deben seleccionar y validar proveedores, sus condiciones de custodia y operación, las medidas de seguridad, los procedimientos de soporte y continuidad, y los requisitos legales y regulatorios aplicables en Perú. Los entornos de desarrollo y validación permanecen aislados y usan sandbox o datos simulados.
 
 El sistema requiere una arquitectura que:
 
@@ -43,10 +43,10 @@ El sistema requiere una arquitectura que:
 - Mantenga el análisis de riesgo fuera de la ruta crítica: una IA lenta o indisponible no debe impedir ni revertir una transferencia confirmada.
 - Proteja la privacidad y mantenga supervisión humana: el chat no ejecuta movimientos y las alertas de IA no bloquean cuentas automáticamente.
 - Se integre de forma desacoplada con la pasarela peruana y el proveedor custodial, sin asumir una integración directa de QuillaCoin con la blockchain.
-- Sea mantenible y evolutiva, dado que es un proyecto académico que puede crecer.
+- Sea mantenible y evolutiva y permita operar de forma controlada un piloto productivo de alcance limitado.
 
 ---
 
 ## Justificación del proyecto
 
-QuillaCoin no busca reinventar una plataforma de criptomonedas, sino demostrar que las decisiones arquitectónicas correctas pueden evitar fallos como el de 2014. El valor del proyecto está en el análisis y las decisiones.
+QuillaCoin busca ofrecer una plataforma cuyo libro y flujos externos protejan la integridad de los saldos y puedan evolucionar hacia un piloto productivo. El incidente de Flexcoin de 2014 motiva priorizar la consistencia, la seguridad y la operación responsable, además de documentar las decisiones arquitectónicas.

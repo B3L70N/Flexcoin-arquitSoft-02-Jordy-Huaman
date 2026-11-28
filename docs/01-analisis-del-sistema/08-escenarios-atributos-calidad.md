@@ -10,8 +10,8 @@
 | **Condición** | El sistema opera normalmente con datos representativos. |
 | **Respuesta esperada** | El libro registra atómicamente el débito y el crédito de cada transferencia interna, rechaza operaciones sin fondos suficientes y evita duplicaciones. El proveedor no participa en este flujo. |
 | **Medida** | El 100 % de las solicitudes concurrentes de prueba mantiene el libro balanceado, sin sobregiros, movimientos duplicados ni transferencias parcialmente registradas. |
-| **Verificación** | Ejecutar pruebas concurrentes en el entorno simulado; comprobar el balance del libro, la unicidad de solicitudes y los saldos resultantes. |
-| **Estado** | Pendiente de definir el número de operaciones concurrentes de la prueba. |
+| **Verificación** | Ejecutar pruebas concurrentes en PostgreSQL aislado con datos no productivos; comprobar el balance del libro, la unicidad de solicitudes y los saldos resultantes. |
+| **Estado** | Pendiente de definir la carga y ejecutar la validación con PostgreSQL. |
 
 En contraste, los retiros externos son operaciones separadas: se registran con estados y solo se concilian con el proveedor cuando este informa su resultado.
 

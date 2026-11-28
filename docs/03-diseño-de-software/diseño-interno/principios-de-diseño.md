@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Documentar cómo se aplican los principios SOLID en el backend de QuillaCoin, organizado con Clean Architecture, para que cada módulo se programe de forma uniforme y las reglas de negocio no dependan de la tecnología.
+Documentar cómo se aplican y cómo se completarán los principios SOLID en el backend de QuillaCoin. Clean Architecture es el enfoque objetivo, pero la implementación actual todavía no separa completamente sus capas.
 
 ## Contexto
 
@@ -60,11 +60,11 @@ flowchart TB
 
 | Principio | Dónde se aplica | Cómo se cumple en QuillaCoin | Archivos |
 |---|---|---|---|
-| **S** · Responsabilidad única | Todas las capas | El controlador traduce HTTP, el caso de uso coordina, la entidad valida reglas y el repositorio registra atómicamente los movimientos | Archivos del módulo por definir |
-| **O** · Abierto/cerrado | Infraestructura | La tecnología de persistencia se intercambia mediante una implementación del contrato transaccional, sin trasladar reglas al proveedor | Repositorio y adaptadores por definir |
-| **L** · Sustitución de Liskov | Infraestructura | Las implementaciones reales y simuladas de persistencia o de servicios externos respetan sus contratos | Adaptadores por definir |
-| **I** · Segregación de interfaces | Dominio/Aplicación | Transferencias internas depende del contrato del libro; pagos y retiros usan puertos separados para proveedores | Puertos por definir |
-| **D** · Inversión de dependencias | Aplicación | El caso de uso depende del contrato transaccional y no de la base de datos ni de proveedores concretos | Módulos y adaptadores por definir |
+| **S** · Responsabilidad única | Rutas y servicios | Las rutas traducen HTTP; `transfers.service.ts` realiza la orquestación y el SQL en una misma unidad. Debe separarse en presentación, caso de uso y persistencia | Parcial: `tegnologias/backend/src/modules/{auth,balances,transfers}/` |
+| **O** · Abierto/cerrado | Infraestructura | El diseño busca sustituir persistencia/proveedores mediante contratos, sin trasladar reglas | Pendiente: no hay puertos ni adaptadores intercambiables |
+| **L** · Sustitución de Liskov | Infraestructura | Implementaciones intercambiables deben respetar contratos comunes | Pendiente: no existen implementaciones alternativas bajo contratos |
+| **I** · Segregación de interfaces | Dominio/Aplicación | Transferencias, pagos y retiros deben depender de puertos específicos | Pendiente: no hay interfaces de repositorio/proveedor |
+| **D** · Inversión de dependencias | Aplicación | Los casos de uso deben depender de contratos, no directamente de Express o `pg` | Parcial: los servicios actuales importan el pool PostgreSQL directamente |
 
 ## Qué pasaría sin SOLID en QuillaCoin
 
@@ -72,14 +72,14 @@ flowchart TB
 |---|---|---|
 | Se cambia el proveedor custodial | Se modifica el caso de uso de transferencia | Solo se reemplaza el adaptador usado por compras o retiros |
 | Se cambia la base de datos | Se dispersa SQL por las reglas del negocio | Se reemplaza la implementación del repositorio transaccional |
-| Se quiere probar una transferencia interna | Se necesita un proveedor y una blockchain reales | Se prueba con una base transaccional de prueba y servicios externos simulados/no requeridos |
+| Se quiere validar una transferencia interna | Se necesita un proveedor y una blockchain reales para las pruebas unitarias | La transferencia no requiere una llamada externa; para pruebas de integración se usa PostgreSQL aislado. El piloto productivo sí necesita integración custodial validada para depósitos y retiros |
 | Cambia una regla de consistencia | Hay que buscarla en controladores y servicios | Se mantiene en las reglas del dominio y el contrato transaccional |
 
 ## Relación con Clean Architecture y los patrones
 
 | Principio | Lo cumple en el proyecto |
 |---|---|
-| Responsabilidad única | La separación en capas de Clean Architecture |
-| Abierto/cerrado y Liskov | El patrón Adapter para proveedores externos y repositorios intercambiables |
-| Segregación de interfaces | Contratos separados para movimientos internos y servicios externos |
-| Inversión de dependencias | El patrón Repository y la regla de dependencia: las capas externas dependen del dominio |
+| Responsabilidad única | Objetivo: separar rutas, casos de uso, dominio y adaptadores; hoy la transferencia combina orquestación y SQL |
+| Abierto/cerrado y Liskov | Objetivo: Adapter para proveedores externos; aún no implementado |
+| Segregación de interfaces | Objetivo: puertos separados para libro, pagos y custodia; aún no implementados |
+| Inversión de dependencias | Objetivo: casos de uso dependientes de interfaces; hoy los servicios acceden directamente al pool PostgreSQL |

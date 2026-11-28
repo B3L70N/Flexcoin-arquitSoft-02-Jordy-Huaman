@@ -10,25 +10,27 @@ Documentar los patrones de diseño aplicados en el backend de QuillaCoin, indica
 - **Enfoque interno:** Clean Architecture.
 - **Base:** diagrama de componentes (C4 nivel 3).
 
-## Patrones aplicados
+## Patrones del diseño objetivo y estado actual
 
-| Patrón | Dónde se usa | Problema que resuelve | Se implementa con | Archivos en el código |
+El backend es una implementación parcial. La tabla distingue patrones que ya aparecen en el código de los que siguen siendo decisiones objetivo; no implica que todos estén implementados.
+
+| Patrón | Dónde se usa | Problema que resuelve | Implementación objetivo | Estado en el backend |
 |---|---|---|---|---|
-| Adapter | Pagos y Operaciones → proveedores externos | Cada proveedor ofrece su propia API; los retiros externos no son transferencias internas | API REST/SDK del proveedor, inicialmente simulado | Puertos y adaptadores por definir |
-| Repository | Saldos y módulos → almacenamiento transaccional | Mantener el libro y las operaciones sin acoplar el dominio a la base de datos | PostgreSQL; proveedor/hosting pendiente | Repositorios transaccionales por definir |
-| Decorator | Saldos → Caché | Acelerar consultas con una vista derivada sin cambiar el origen autoritativo | Servicio compatible con Cloudflare, tecnología pendiente | Decorador de lectura por definir |
-| Transactional Outbox | Transferencias → outbox/worker de análisis | Evitar perder eventos cuando la transferencia se confirma pero el worker no está disponible | Tabla PostgreSQL durable escrita en la misma transacción del libro; el worker reclama/reintenta; broker opcional si escala | Esquema y worker por definir |
-| Consumer idempotente | Worker de análisis de riesgo | Tolerar entregas repetidas y reintentos sin duplicar alertas | Identificador único de evento y restricción de persistencia | Worker y repositorio por definir |
-| Adapter / Strategy | Chat y análisis → proveedor de IA | Aislar el proveedor/modelo de los casos de uso y permitir simulación o sustitución | API/SDK compatible, por seleccionar | Puerto y adaptadores por definir |
+| Adapter | Pagos y retiros → proveedores externos | Aislar APIs de terceros y permitir sustituirlas | API REST del proveedor seleccionado | Pendiente; no hay integraciones de pagos/custodia |
+| Repository | Módulos → almacenamiento transaccional | Evitar acoplar reglas y casos de uso a PostgreSQL | Puerto de repositorio y adaptador PostgreSQL | Parcial/pendiente; `transfers.service.ts` contiene SQL y transacciones directamente |
+| Decorator / caché | Consultas de saldos | Acelerar lecturas sin sustituir el origen autoritativo | Caché derivada con política de invalidación | No implementado |
+| Transactional Outbox | Transferencias → análisis asíncrono | Persistir el evento junto al movimiento | Tabla PostgreSQL insertada en la transacción financiera; worker reclama y reintenta | Parcial: tabla y escritura implementadas; worker, reintentos y análisis no implementados |
+| Consumer idempotente | Worker de análisis de riesgo | Tolerar entregas repetidas sin duplicar alertas | Identificador único y persistencia idempotente | No implementado |
+| Adapter / Strategy | Chat y análisis → proveedor de IA | Aislar al proveedor/modelo de los casos de uso | Puerto y adaptadores para API del proveedor | No implementado; proveedor por seleccionar |
 
 ## Cómo funciona cada patrón
 
 | Patrón | En pocas palabras |
 |---|---|
 | Adapter | Traduce las operaciones de compra o retiro externo al contrato de un proveedor. Las transferencias entre usuarios no llaman a ese adaptador. |
-| Repository | El caso de uso solicita registrar un movimiento; el repositorio aplica débito, crédito y transferencia atómicamente. |
+| Repository | En el diseño objetivo, el caso de uso solicita registrar un movimiento; el repositorio aplica débito, crédito y transferencia atómicamente. El servicio actual lo realiza directamente con SQL. |
 | Decorator | Puede servir una vista temporal de lectura; el saldo disponible siempre se valida contra el libro autoritativo. |
-| Transactional Outbox | El evento se guarda junto con la transferencia en una sola transacción; un worker lo reclama/procesa después y reintenta ante fallos. |
+| Transactional Outbox | El evento se guarda junto con la transferencia en una sola transacción. El backend actual lo persiste, pero aún no hay worker que lo reclame/procese y reintente. |
 | Consumer idempotente | El worker registra que procesó cada evento de modo que recibirlo otra vez no duplica el efecto lógico. |
 | Adapter / Strategy | Los casos de uso dependen de un contrato, no de un proveedor específico de IA; el resultado sigue siendo una sugerencia. |
 
@@ -36,7 +38,7 @@ Documentar los patrones de diseño aplicados en el backend de QuillaCoin, indica
 
 - Cambiar la pasarela o el proveedor custodial afecta a su adaptador, no a las transferencias internas.
 - La tecnología de caché se puede sustituir; no participa en la contabilización ni en la autorización de fondos.
-- La consistencia depende de registrar juntos los movimientos del libro, la proyección de saldos y el evento outbox en una transacción PostgreSQL.
+- La transferencia implementada registra juntos movimientos, proyección de saldos y evento outbox en una transacción PostgreSQL; falta la conciliación operativa antes del piloto productivo con fondos reales.
 - La IA queda fuera de la ruta crítica. Su demora puede postergar alertas, nunca alterar el resultado de una transferencia confirmada.
 - La puntuación del modelo no confirma fraude ni produce suspensiones automáticas; las alertas requieren revisión autorizada y auditada.
 

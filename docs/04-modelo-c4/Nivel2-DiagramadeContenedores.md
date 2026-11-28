@@ -19,6 +19,8 @@ Abrir la caja «QuillaCoin» del nivel 1 y mostrar los **contenedores** que la f
 
 ---
 
+> **Alcance del diagrama:** representa la arquitectura objetivo de producción. En el backend actual solo están implementados la API Node.js + Express, PostgreSQL, autenticación, saldos y transferencias internas con `TST` simulado. WebApp, caché, worker, pagos, custodio, notificaciones e IA aún no forman parte del código ejecutable. El objetivo de producto es un piloto con fondos reales, condicionado a las validaciones de seguridad, integración y operación descritas en el Nivel 1.
+
 ## 2. Diagrama
 
 ```mermaid
@@ -27,10 +29,10 @@ flowchart TB
     Admin["👤 Administrador<br/>[Persona]"]
 
     subgraph QuillaCoin ["QuillaCoin [Sistema de software]"]
-        WebApp["🖥️ Aplicación web<br/>[Contenedor: servicio Cloudflare por definir]<br/>Interfaz para usuarios y administradores"]
+        WebApp["🖥️ Aplicación web<br/>[Contenedor: servicio de hosting por definir]<br/>Interfaz para usuarios y administradores"]
         API["⚙️ API QuillaCoin<br/>[Contenedor: Node.js + Express, hosting por definir]<br/>Monolito modular. Expone API REST y chat,<br/>mantiene el libro e integra servicios"]
         DB[("🗄️ Base de datos transaccional<br/>[Contenedor: PostgreSQL; hosting por decidir]<br/>Usuarios, libro, operaciones y outbox durable")]
-        Cache[("⚡ Caché<br/>[Tecnología compatible con Cloudflare, por definir]<br/>Vista temporal de lectura; no autoritativa")]
+        Cache[("⚡ Caché<br/>[Tecnología por definir]<br/>Vista temporal de lectura; no autoritativa")]
         Worker["🧠 Worker de análisis de riesgo<br/>[Proceso separado del API; tecnología por definir]<br/>Consume el outbox durable y analiza fuera de la ruta crítica"]
     end
 
@@ -75,10 +77,10 @@ flowchart TB
 
 | Contenedor | Tecnología | Responsabilidad | Datos que maneja |
 |---|---|---|---|
-| **Aplicación web** | Servicio de publicación de Cloudflare por definir | Interfaz de operaciones para usuarios y administradores | Ninguno persistente; solo el estado de la pantalla |
+| **Aplicación web** | Servicio de hosting por definir | Interfaz de operaciones para usuarios y administradores | Ninguno persistente; solo el estado de la pantalla |
 | **API QuillaCoin** | Node.js + Express; hosting por definir | Expone la API REST y el chat, mantiene el libro, aplica las reglas e integra servicios externos. Es un **monolito modular** | Usa almacenamiento transaccional y caché |
 | **Base de datos** | PostgreSQL; proveedor/hosting pendiente | Almacena permanentemente el libro inmutable, los saldos proyectados, las operaciones y el outbox | Usuarios, sesiones, movimientos contables, operaciones y estados externos |
-| **Caché** | Tecnología por definir dentro del entorno Cloudflare | Acelera consultas de lectura sin autorizar ni contabilizar movimientos | Vista temporal derivada; nunca es fuente de verdad del saldo |
+| **Caché** | Tecnología por definir; no implementada aún | Acelera consultas de lectura sin autorizar ni contabilizar movimientos | Vista temporal derivada; nunca es fuente de verdad del saldo |
 | **Worker de análisis de riesgo** | Proceso separado; runtime por definir | Consume y reintenta eventos pendientes del outbox, solicita análisis y registra alertas no vinculantes para revisión. No bloquea usuarios ni operaciones | Referencias a eventos, señales minimizadas y resultados auditables |
 
 ---
@@ -109,7 +111,7 @@ flowchart TB
 |---|---|---|
 | API como monolito modular y worker asíncrono complementario | Microservicios para cada módulo | Equipo pequeño y plazo acotado; el worker comparte código/contratos y solo se separa para aislar tareas de fondo |
 | Frontend separado del backend (SPA + API REST) | Páginas generadas en el servidor | El frontend y el backend evolucionan y se despliegan de forma independiente |
-| Despliegue en Cloudflare | Plataforma por seleccionar | Plataforma objetivo; el runtime y los servicios concretos se validarán por compatibilidad |
+| Despliegue perimetral en Cloudflare | Despliegue íntegro en una plataforma Edge | Cloudflare se considera para DNS/CDN/protección; el hosting del backend Node.js y PostgreSQL se elegirá por compatibilidad y garantías operativas |
 | IA fuera de la ruta crítica | Análisis síncrono antes de completar una transferencia | Evita que la demora o caída del modelo cambie el resultado del libro |
 | Outbox transaccional + worker | Publicación directa en memoria | Conserva los eventos junto con la operación confirmada y permite recuperación/reintentos; una cola externa podría añadirse si escala |
 | PostgreSQL como motor relacional | Elegir un motor sin capacidades relacionales/transaccionales adecuadas | Requerido para el libro de doble partida, restricciones únicas e idempotencia; el hosting se evaluará aparte |

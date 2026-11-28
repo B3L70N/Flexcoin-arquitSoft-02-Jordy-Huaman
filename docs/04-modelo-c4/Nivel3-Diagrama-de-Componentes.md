@@ -19,11 +19,13 @@ Abrir el contenedor **API QuillaCoin** del nivel 2 y mostrar sus **componentes**
 
 ---
 
+> **Estado:** este es el diseño objetivo del contenedor API. El código actual contiene autenticación, saldos y transferencias bajo `tegnologias/backend/src/modules/{auth,balances,transfers}`. Los demás módulos, el worker, la caché y las integraciones externas del diagrama todavía no están implementados. La arquitectura objetivo contempla un piloto productivo con fondos reales; los entornos de desarrollo/validación permanecen aislados.
+
 ## 2. Diagrama
 
 ```mermaid
 flowchart TB
-    WebApp["🖥️ Aplicación web<br/>[Contenedor: SPA - Angular]"]
+    WebApp["🖥️ Aplicación web<br/>[Contenedor: SPA - tecnología por definir]"]
 
     subgraph API ["API QuillaCoin [Contenedor: Node.js + Express · monolito modular]"]
         APIRest["API REST<br/>[Componente: rutas + middlewares]<br/>Expone /api/v1, autentica JWT<br/>y valida la entrada"]
@@ -46,7 +48,7 @@ flowchart TB
     DB[("🗄️ Base de datos transaccional<br/>[Contenedor: PostgreSQL; hosting por decidir]<br/>Libro, operaciones y outbox")]
 
     Pasarela["💳 Pasarela peruana<br/>[Sistema externo · por seleccionar]"]
-    Proveedor["🪙 Proveedor custodial<br/>[Sistema externo · sandbox/testnet en la fase académica]"]
+    Proveedor["🪙 Proveedor custodial<br/>[Sistema externo · producción por seleccionar; sandbox en desarrollo]"]
     IA["🤖 Proveedor de IA<br/>[Sistema externo opcional · por seleccionar]"]
 
     WebApp -->|Llama a la API HTTPS/JSON| APIRest
@@ -62,7 +64,7 @@ flowchart TB
     ModSal -.->|Verifica fondos| ModCom
     ModSal -.->|Verifica fondos antes del movimiento| ModTrans
 
-    ModCom -.->|Registra crédito tras confirmar el flujo simulado| ModSal
+    ModCom -.->|Registra crédito tras confirmar el pago y adquisición del proveedor| ModSal
     ModCom -.->|Solicita cobro| ModPag
     ModCom -.->|Solicita adquisición de cripto| Proveedor
 
@@ -113,20 +115,20 @@ flowchart TB
 
 ## 3. Componentes
 
-| Componente | Responsabilidad | Funcionalidades principales | Carpeta en el código |
+| Componente | Responsabilidad | Funcionalidades principales | Ubicación/estado actual |
 |---|---|---|---|
-| **API REST** | Punto de entrada HTTP del contenedor | Rutas `/api/v1`, autenticación JWT, validación de la entrada, manejo de errores | `src/api/` |
-| **Usuarios** | Identidad y acceso | Registro, inicio de sesión, roles (usuario, administrador) | `src/modules/usuarios/` |
-| **Saldos y libro** | Fuente de verdad de los saldos internos | Registra movimientos y expone saldos derivados del libro | `src/modules/saldos/` |
-| **Compras** | Adquisición de criptomonedas | Órdenes de compra y confirmación con la pasarela | `src/modules/compras/` |
-| **Transferencias** | Movimientos internos | Débito y crédito atómicos entre usuarios; no invoca proveedor ni blockchain | `src/modules/transferencias/` |
-| **Operaciones** | Historial y movimientos externos | Historial, retiros con estados y depósitos simulados en la fase académica | `src/modules/operaciones/` |
-| **Integridad transaccional** | Integridad del libro | Garantías de concurrencia y prevención de doble gasto mediante el almacenamiento autoritativo; no requiere un bloqueo en memoria | Responsabilidad transversal de Saldos y los repositorios |
-| **Pagos** | Cobros | Cobro mediante la pasarela de pago | `src/modules/pagos/` |
-| **Notificaciones** | Comunicación con el usuario | Avisar el estado de las operaciones | `src/modules/notificaciones/` |
-| **Asistencia conversacional** | Atención al usuario | Responder preguntas del producto y consultar datos propios autorizados; no invoca operaciones financieras | `src/modules/asistencia/` |
-| **Outbox y consumo de eventos** | Entrega confiable | Persistir junto con la transferencia el evento que requiere análisis; el worker lo reclama y reintenta | Tabla PostgreSQL durable |
-| **Worker de análisis de riesgo** | Análisis posterior | Procesar eventos del outbox, consultar reglas/modelo y generar alertas no vinculantes; no modifica saldos ni bloquea cuentas | `src/workers/analisis-riesgo/` |
+| **API REST** | Punto de entrada HTTP del contenedor | Rutas `/api/v1`, autenticación JWT, validación de la entrada, manejo de errores | Implementado: `tegnologias/backend/src/app.ts` |
+| **Usuarios** | Identidad y acceso | Registro, inicio de sesión, refresh y perfil; roles administrativos previstos | Implementado parcialmente: `tegnologias/backend/src/modules/auth/` |
+| **Saldos y libro** | Fuente de verdad de los saldos internos | Expone saldos y registra movimientos internos | Implementado: `tegnologias/backend/src/modules/balances/` y `src/modules/transfers/`; tablas en `migrations/001_initial_schema.sql` |
+| **Compras** | Adquisición de criptomonedas | Órdenes de compra y confirmación con la pasarela | Previsto; no implementado |
+| **Transferencias** | Movimientos internos | Débito y crédito atómicos entre usuarios; no invoca proveedor ni blockchain | Implementado parcialmente: `tegnologias/backend/src/modules/transfers/`; falta separar caso de uso y repositorio |
+| **Operaciones** | Historial y movimientos externos | Historial, depósitos y retiros con estados y conciliación con el proveedor | Previsto; no implementado |
+| **Integridad transaccional** | Integridad del libro | Garantías de concurrencia y prevención de doble gasto mediante el almacenamiento autoritativo | Transacción en `transfers.service.ts` y restricciones en migración; falta validar con PostgreSQL de integración |
+| **Pagos** | Cobros | Cobro mediante la pasarela de pago | Previsto; no implementado |
+| **Notificaciones** | Comunicación con el usuario | Avisar el estado de las operaciones | Previsto; no implementado |
+| **Asistencia conversacional** | Atención al usuario | Responder preguntas del producto y consultar datos propios autorizados | Previsto; no implementado |
+| **Outbox y consumo de eventos** | Entrega confiable | Persistir junto con la transferencia el evento que requiere análisis; el worker lo reclama y reintenta | Escritura implementada en transferencia y tabla PostgreSQL; consumo/reintentos pendientes |
+| **Worker de análisis de riesgo** | Análisis posterior | Procesar eventos del outbox, consultar reglas/modelo y generar alertas no vinculantes | Previsto; no implementado |
 
 ---
 
@@ -161,7 +163,7 @@ flowchart TB
 | Módulos de negocio | PostgreSQL | Persisten sus datos mediante repositorios; no modifican directamente el libro de otro módulo | Protocolo PostgreSQL | Repository |
 | Saldos | Caché (tecnología por definir) | Mantiene vistas derivadas para lectura; nunca autoriza fondos ni registra movimientos | Protocolo del servicio seleccionado | Decorator |
 | Pagos | Pasarela de pago | Cobra | HTTPS/REST | Adapter |
-| Compras | Proveedor custodial | Solicita adquisición/consulta de activos; simulado en la fase académica | HTTPS/REST | Adapter |
+| Compras | Proveedor custodial | Solicita adquisición/consulta de activos mediante el proveedor seleccionado | HTTPS/REST | Adapter (previsto) |
 | Operaciones | Proveedor custodial | Solicita retiros externos y consulta/reconcilia su estado | HTTPS/REST | Adapter |
 | Proveedor custodial | Red blockchain | Liquida retiros externos cuando corresponda | Según proveedor | Integración del proveedor |
 | Notificaciones | Servicio de notificaciones | Envía el aviso al usuario | HTTPS/REST | Adapter |
