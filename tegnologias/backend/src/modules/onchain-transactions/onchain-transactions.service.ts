@@ -169,7 +169,7 @@ export async function registerOnchainTransaction(
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
                CASE WHEN $11 = 'PENDING' THEN NOW() ELSE NULL END,
                CASE WHEN $11 = 'CONFIRMED' THEN NOW() ELSE NULL END)
-       ON CONFLICT (user_id, chain_id, tx_hash) DO NOTHING
+       ON CONFLICT DO NOTHING
        RETURNING id, chain_id::text, tx_hash, direction, token_contract, from_address,
                  to_address, amount_base_units::text, decimals, status, block_number::text,
                  confirmations, submitted_at, confirmed_at, created_at, updated_at`,
@@ -254,6 +254,7 @@ export async function registerOnchainTransaction(
              VALUES ($1, $2, $3, $4, 'RECEIVE', $5, $6, $7, $8, $9, $10,
                      CASE WHEN $10 = 'PENDING' THEN NOW() ELSE NULL END,
                      CASE WHEN $10 = 'CONFIRMED' THEN NOW() ELSE NULL END)
+             ON CONFLICT DO NOTHING
              RETURNING id, chain_id::text, tx_hash, direction, token_contract, from_address,
                        to_address, amount_base_units::text, decimals, status, block_number::text,
                        confirmations, submitted_at, confirmed_at, created_at, updated_at`,
