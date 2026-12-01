@@ -248,11 +248,11 @@ export async function logout(presentedToken: string | undefined): Promise<void> 
   }
 }
 
-export function getRefreshCookieOptions() {
+export function getRefreshCookieOptions(secure = config.cookieSecure) {
   return {
     httpOnly: true,
-    secure: config.cookieSecure,
-    sameSite: "lax" as const,
+    secure,
+    sameSite: secure ? "none" as const : "lax" as const,
     path: "/api/v1/auth",
     maxAge: REFRESH_TOKEN_TTL_MS,
   };

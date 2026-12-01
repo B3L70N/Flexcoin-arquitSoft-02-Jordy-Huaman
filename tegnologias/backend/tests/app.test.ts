@@ -43,6 +43,12 @@ describe("API HTTP behavior", () => {
       .expect(({ text }) => expect(text).toContain("openapi: 3.0.3"));
   });
 
+  it("uses cross-site secure cookies for HTTPS and lax cookies for localhost", async () => {
+    const { getRefreshCookieOptions } = await import("../src/modules/auth/auth.service.js");
+    expect(getRefreshCookieOptions(true)).toMatchObject({ secure: true, sameSite: "none" });
+    expect(getRefreshCookieOptions(false)).toMatchObject({ secure: false, sameSite: "lax" });
+  });
+
   it("rejects protected API requests without a bearer token", async () => {
     await request(server)
       .get("/api/v1/saldos")
