@@ -50,9 +50,9 @@ jobs:
         run: |
           npm run build
           npm run typecheck:test
-      - name: Run complete backend test suite
+      - name: Run backend tests and coverage report
         working-directory: tegnologias/backend
-        run: npm test
+        run: npm run test:coverage
 
   frontend:
     runs-on: ubuntu-latest

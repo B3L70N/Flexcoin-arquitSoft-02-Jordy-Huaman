@@ -1,573 +1,187 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Presentación del estado arquitectónico y de las pruebas locales de QuillaCoin para Sprint 2.">
-  <title>QuillaCoin | Validación Sprint 2</title>
+  <meta name="description" content="QuillaCoin Sprint 2: arquitectura modular, requisitos, implementación y validación funcional, cobertura y carga k6.">
+  <meta name="theme-color" content="#07121c">
+  <title>QuillaCoin · Validación Sprint 2</title>
   <style>
-    :root {
-      color-scheme: dark;
-      --bg: #060913;
-      --panel: #0d1322;
-      --panel-soft: #111b2d;
-      --line: #223149;
-      --text: #eef4ff;
-      --muted: #a4b1c6;
-      --cyan: #54ddf3;
-      --green: #67e8a5;
-      --amber: #ffca72;
-      --red: #ff8291;
-      --violet: #c4a6ff;
-    }
-
-    * { box-sizing: border-box; }
-    html { background: var(--bg); scroll-behavior: smooth; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      color: var(--text);
-      background:
-        radial-gradient(ellipse at 18% 0%, rgba(32, 108, 139, .2), transparent 38rem),
-        radial-gradient(ellipse at 100% 100%, rgba(91, 63, 139, .14), transparent 36rem),
-        var(--bg);
-      font: 16px/1.55 Inter, "Segoe UI", Arial, sans-serif;
-    }
-
-    button { font: inherit; }
-    a { color: var(--cyan); }
-    a:focus-visible, button:focus-visible {
-      outline: 3px solid var(--amber);
-      outline-offset: 3px;
-    }
-
-    .topbar {
-      position: sticky;
-      z-index: 5;
-      top: 0;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      padding: .8rem clamp(1rem, 4vw, 3.5rem);
-      border-bottom: 1px solid rgba(148, 163, 184, .17);
-      background: rgba(8, 13, 25, .92);
-      backdrop-filter: blur(14px);
-    }
-
-    .brand { display: flex; align-items: center; gap: .75rem; }
-    .brand-mark {
-      display: grid;
-      width: 2.5rem;
-      height: 2.5rem;
-      place-items: center;
-      border: 1px solid rgba(84, 221, 243, .5);
-      border-radius: .8rem;
-      color: var(--cyan);
-      background: rgba(84, 221, 243, .1);
-      box-shadow: 0 0 22px rgba(84, 221, 243, .14);
-    }
-
-    .brand strong { display: block; font-size: .95rem; }
-    .brand small { color: var(--muted); font-size: .68rem; letter-spacing: .14em; }
-    .nav-tools { display: flex; align-items: center; gap: .55rem; }
-    .counter {
-      min-width: 7rem;
-      padding: .42rem .7rem;
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      color: var(--cyan);
-      text-align: center;
-      font: .78rem ui-monospace, SFMono-Regular, Consolas, monospace;
-    }
-
-    .nav-button {
-      display: grid;
-      width: 2.35rem;
-      height: 2.35rem;
-      place-items: center;
-      border: 1px solid var(--line);
-      border-radius: .7rem;
-      color: var(--text);
-      background: var(--panel);
-      cursor: pointer;
-      transition: transform .18s ease, border-color .18s ease, background .18s ease;
-    }
-
-    .nav-button:hover { transform: translateY(-2px); border-color: var(--cyan); }
-    .nav-button.primary { color: #041018; border-color: var(--cyan); background: var(--cyan); }
-    .progress-track { height: 3px; background: rgba(148, 163, 184, .12); }
-    .progress-fill {
-      width: 0;
-      height: 100%;
-      background: linear-gradient(90deg, var(--cyan), var(--green));
-      transition: width .35s ease;
-    }
-
-    main { width: min(1240px, 100%); margin: 0 auto; padding: 1.4rem clamp(1rem, 4vw, 3rem) 2rem; }
-    .slide {
-      display: none;
-      min-height: min(76vh, 790px);
-      padding: clamp(1rem, 3vw, 2.2rem) 0;
-    }
-
-    .slide.active { display: flex; flex-direction: column; justify-content: center; animation: enter .48s ease both; }
-    @keyframes enter { from { opacity: 0; transform: translateY(13px); } to { opacity: 1; transform: translateY(0); } }
-    @keyframes glow { 50% { box-shadow: 0 0 38px rgba(84, 221, 243, .2); } }
-    @keyframes scan { from { transform: translateX(-120%); } to { transform: translateX(260%); } }
-    @keyframes grow { from { transform: scaleX(.05); } to { transform: scaleX(1); } }
-    @keyframes float { 50% { transform: translateY(-8px); } }
-
-    .eyebrow {
-      margin: 0 0 .45rem;
-      color: var(--cyan);
-      font: .76rem ui-monospace, SFMono-Regular, Consolas, monospace;
-      letter-spacing: .16em;
-      text-transform: uppercase;
-    }
-
-    h1, h2, h3, p { margin-top: 0; }
-    h1 { max-width: 900px; margin-bottom: 1rem; font-size: clamp(2.4rem, 6vw, 5.2rem); line-height: 1.02; letter-spacing: -.055em; }
-    h2 { margin-bottom: .45rem; font-size: clamp(1.8rem, 4vw, 3.25rem); line-height: 1.08; letter-spacing: -.035em; }
-    h3 { margin-bottom: .45rem; font-size: 1.05rem; }
-    .lead { max-width: 820px; color: #c6d2e3; font-size: clamp(1.05rem, 2vw, 1.35rem); }
-    .muted { color: var(--muted); }
-    .small { font-size: .84rem; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
-    .section-head { margin-bottom: 1.35rem; }
-
-    .cover { position: relative; overflow: hidden; }
-    .cover::after {
-      position: absolute;
-      z-index: -1;
-      top: 12%;
-      right: 3%;
-      width: min(28vw, 290px);
-      aspect-ratio: 1;
-      border: 1px solid rgba(84, 221, 243, .24);
-      border-radius: 36% 64% 57% 43% / 44% 38% 62% 56%;
-      background: radial-gradient(circle, rgba(84, 221, 243, .15), transparent 70%);
-      content: "";
-      animation: float 6s ease-in-out infinite;
-    }
-
-    .pills { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1.5rem; }
-    .pill {
-      padding: .42rem .72rem;
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      color: #d7e2f2;
-      background: rgba(13, 19, 34, .78);
-      font-size: .8rem;
-    }
-
-    .pill.cyan { border-color: rgba(84, 221, 243, .4); color: var(--cyan); }
-    .pill.green { border-color: rgba(103, 232, 165, .4); color: var(--green); }
-    .pill.amber { border-color: rgba(255, 202, 114, .4); color: var(--amber); }
-    .callout {
-      margin-top: 1rem;
-      padding: .9rem 1rem;
-      border-left: 3px solid var(--amber);
-      border-radius: 0 .8rem .8rem 0;
-      color: #e5eaf2;
-      background: rgba(255, 202, 114, .08);
-    }
-
-    .grid { display: grid; gap: 1rem; }
-    .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .card {
-      position: relative;
-      overflow: hidden;
-      padding: 1.15rem;
-      border: 1px solid var(--line);
-      border-radius: 1rem;
-      background: linear-gradient(155deg, rgba(17, 27, 45, .96), rgba(13, 19, 34, .96));
-    }
-
-    .card.glow { animation: glow 4s ease-in-out infinite; }
-    .card p:last-child { margin-bottom: 0; }
-    .card .kicker { display: block; margin-bottom: .35rem; color: var(--muted); font-size: .74rem; text-transform: uppercase; letter-spacing: .1em; }
-    .status { display: inline-flex; align-items: center; gap: .4rem; font-size: .76rem; font-weight: 700; }
-    .status::before { width: .48rem; height: .48rem; border-radius: 50%; background: currentColor; content: ""; }
-    .status.done { color: var(--green); }
-    .status.partial { color: var(--amber); }
-    .status.pending { color: var(--red); }
-
-    .layers { display: grid; gap: .65rem; max-width: 750px; margin: 1.2rem auto; }
-    .layer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      padding: .8rem 1rem;
-      border: 1px solid var(--line);
-      border-radius: .8rem;
-      background: var(--panel);
-    }
-    .layer span { font-weight: 700; }
-    .layer small { color: var(--muted); text-align: right; }
-    .layer.target { border-style: dashed; border-color: rgba(255, 202, 114, .5); }
-
-    .evidence-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
-    figure {
-      overflow: hidden;
-      margin: 0;
-      border: 1px solid var(--line);
-      border-radius: .8rem;
-      background: var(--panel);
-      transition: transform .22s ease, border-color .22s ease;
-    }
-    figure:hover { transform: translateY(-4px); border-color: rgba(84, 221, 243, .65); }
-    figure img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: top left; background: #080c15; }
-    figcaption { padding: .55rem .65rem; color: var(--muted); font-size: .76rem; }
-    figcaption b { margin-right: .25rem; color: var(--cyan); font-family: ui-monospace, monospace; }
-
-    .metric { min-height: 130px; }
-    .metric strong { display: block; margin: .45rem 0 .1rem; color: var(--text); font: 800 clamp(1.8rem, 4vw, 2.8rem)/1 ui-monospace, SFMono-Regular, Consolas, monospace; }
-    .metric .unit { color: var(--cyan); font-size: .8rem; }
-    .metric.green strong { color: var(--green); }
-    .metric.amber strong { color: var(--amber); }
-    .metric.red strong { color: var(--red); }
-
-    .stage-chart {
-      display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr));
-      align-items: end;
-      gap: .65rem;
-      min-height: 230px;
-      padding: 1.1rem 1rem .7rem;
-      border: 1px solid var(--line);
-      border-radius: 1rem;
-      background: linear-gradient(180deg, rgba(84, 221, 243, .04), rgba(13, 19, 34, .9));
-    }
-    .stage { display: flex; height: 190px; flex-direction: column; justify-content: flex-end; gap: .5rem; text-align: center; }
-    .stage-track { display: flex; height: 155px; min-height: 155px; align-items: end; justify-content: center; border-bottom: 1px dashed rgba(148, 163, 184, .2); }
-    .stage-bar {
-      width: min(72%, 56px);
-      height: var(--height);
-      min-height: 4px;
-      transform: scaleY(0);
-      transform-origin: bottom;
-      border-radius: .45rem .45rem .1rem .1rem;
-      background: linear-gradient(0deg, #148da7, var(--cyan));
-      box-shadow: 0 0 18px rgba(84, 221, 243, .16);
-    }
-    .slide.active .stage-bar { animation: growY .75s cubic-bezier(.2,.8,.2,1) forwards; animation-delay: var(--delay); }
-    @keyframes growY { to { transform: scaleY(1); } }
-    .stage b { color: var(--text); font: .8rem ui-monospace, monospace; }
-    .stage small { color: var(--muted); font-size: .68rem; }
-
-    .threshold {
-      position: relative;
-      height: 1rem;
-      overflow: hidden;
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      background: rgba(103, 232, 165, .13);
-    }
-    .threshold::after {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      left: 0;
-      width: var(--value);
-      border-radius: inherit;
-      background: linear-gradient(90deg, var(--green), var(--amber), var(--red));
-      content: "";
-      transform-origin: left;
-    }
-    .threshold-marker { position: absolute; z-index: 1; top: -.25rem; bottom: -.25rem; left: 71.4%; width: 2px; background: #fff; }
-    .threshold-labels { display: flex; justify-content: space-between; gap: 1rem; margin-top: .45rem; color: var(--muted); font-size: .75rem; }
-
-    .footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      padding: .8rem clamp(1rem, 4vw, 3.5rem);
-      border-top: 1px solid rgba(148, 163, 184, .15);
-      color: var(--muted);
-      font-size: .78rem;
-    }
-    .footer kbd { padding: .15rem .4rem; border: 1px solid var(--line); border-radius: .35rem; color: var(--text); background: var(--panel); }
-
-    @media (max-width: 760px) {
-      .grid.two, .grid.three, .grid.four { grid-template-columns: 1fr; }
-      .evidence-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .stage-chart { gap: .3rem; padding-inline: .5rem; }
-      .stage { height: 165px; }
-      .slide { min-height: 78vh; }
-      .topbar { padding-inline: .8rem; }
-      .brand small { display: none; }
-    }
-    @media (max-width: 440px) {
-      .evidence-grid { grid-template-columns: 1fr; }
-      .counter { min-width: 5.7rem; font-size: .7rem; }
-      .nav-button { width: 2.1rem; height: 2.1rem; }
-      .stage-chart { gap: .18rem; }
-      .stage b { font-size: .68rem; }
-      .stage small { font-size: .58rem; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-    }
-    @media print {
-      body { color: #111827; background: #fff; }
-      .topbar, .progress-track, .footer { display: none; }
-      main { width: 100%; padding: 0; }
-      .slide, .slide.active { display: flex !important; min-height: 96vh; page-break-after: always; color: #111827; }
-      .card, table, .stage-chart { background: #f8fafc; }
-      .card, figure, .table-wrap, .layer { border-color: #cbd5e1; }
-      .lead, .muted, td { color: #334155; }
-    }
+    :root{color-scheme:dark;--bg:#07121c;--surface:#0d1b27;--surface2:#122432;--line:#244052;--text:#edf6f8;--muted:#9cb2bf;--teal:#59e1ca;--blue:#86c7ff;--green:#7be2a5;--amber:#ffc66e;--red:#ff8791;--violet:#c4a6ff;--shadow:0 22px 70px #0005}
+    *{box-sizing:border-box}html{background:var(--bg);scroll-behavior:smooth}body{margin:0;color:var(--text);background:radial-gradient(ellipse at 12% 0%,#12415166,transparent 38rem),radial-gradient(ellipse at 96% 88%,#45326644,transparent 36rem),var(--bg);font:16px/1.55 Inter,"Segoe UI",Arial,sans-serif}a{color:var(--teal);text-decoration:none}a:hover{text-decoration:underline}button,input{font:inherit}button,a,input{outline-color:var(--amber)}:focus-visible{outline:3px solid var(--amber);outline-offset:3px}.shell{width:min(1220px,calc(100% - 2.5rem));margin:auto}.topbar{position:sticky;z-index:10;top:0;border-bottom:1px solid #ffffff16;background:#07121ceF;backdrop-filter:blur(16px)}.topinner{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:68px}.brand{display:flex;align-items:center;gap:.7rem;color:var(--text)}.logo{display:grid;place-items:center;width:2.35rem;height:2.35rem;border:1px solid #59e1ca88;border-radius:.8rem;color:var(--teal);background:#59e1ca14;font-weight:800}.brand b{display:block;font-size:.92rem}.brand small{display:block;color:var(--muted);font-size:.65rem;letter-spacing:.16em}.controls{display:flex;align-items:center;gap:.45rem}.control,.navdot{border:1px solid var(--line);border-radius:.7rem;color:var(--text);background:var(--surface);cursor:pointer}.control{padding:.48rem .72rem}.control:hover,.navdot:hover{border-color:var(--teal);color:var(--teal)}#count{min-width:4.2rem;color:var(--teal);text-align:center;font-variant-numeric:tabular-nums}.progress{height:3px;background:#152a39}.progress i{display:block;width:10%;height:100%;background:linear-gradient(90deg,var(--teal),var(--blue));transition:width .35s ease}.deck{padding:2rem 0 4rem}.slide{display:none;min-height:min(78vh,900px);padding:clamp(1.25rem,4vw,3.3rem);border:1px solid #ffffff12;border-radius:1.5rem;background:linear-gradient(140deg,#102331f2,#0b1722f5 70%);box-shadow:var(--shadow);animation:arrive .35s ease both}.slide.active{display:block}.slide.cover{display:none;min-height:min(78vh,900px);align-content:center;background:radial-gradient(ellipse at 88% 22%,#275b6666,transparent 35rem),linear-gradient(140deg,#102331,#0b1722 68%)}.slide.cover.active{display:grid}.eyebrow,.kicker{color:var(--teal);font-size:.72rem;font-weight:750;letter-spacing:.14em;text-transform:uppercase}.eyebrow{margin:0 0 .8rem}.slide h1{max-width:900px;margin:0;font-size:clamp(2.5rem,7vw,6.4rem);line-height:.98;letter-spacing:-.055em}.slide h1 em{color:var(--teal);font-style:normal}.slide h2{margin:.15rem 0 .55rem;font-size:clamp(1.65rem,3.6vw,3.1rem);line-height:1.1;letter-spacing:-.035em}.slide h3{margin:.35rem 0 .5rem;line-height:1.2}.lead{max-width:850px;color:#c1d0d9;font-size:clamp(1rem,1.55vw,1.2rem)}.muted,.small{color:var(--muted)}.small{font-size:.86rem}.pills,.row,.links{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem}.pill{display:inline-flex;padding:.38rem .72rem;border:1px solid var(--line);border-radius:99px;color:#d3e8ed;background:#0b1924;font-size:.82rem}.pill.live{border-color:#59e1ca66;color:var(--teal);background:#59e1ca12}.hero-actions{margin:1.6rem 0}.button{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;padding:.8rem 1.05rem;border:1px solid #59e1ca88;border-radius:.8rem;color:#05221e;background:var(--teal);font-weight:800}.button.secondary{color:var(--text);background:var(--surface2)}.button:hover{text-decoration:none;filter:brightness(1.08)}.callout{margin-top:1.1rem;padding:1rem 1.1rem;border:1px solid #ffc66e55;border-left:4px solid var(--amber);border-radius:.9rem;color:#f6e6c8;background:#ffc66e0b}.callout.info{border-color:#59e1ca44;border-left-color:var(--teal);color:#c4e9e5;background:#59e1ca0a}.grid{display:grid;gap:1rem}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}.card{min-width:0;padding:1.05rem 1.1rem;border:1px solid var(--line);border-radius:1rem;background:linear-gradient(155deg,#122533,#0d1b27)}.card p{margin:.35rem 0}.card .kicker{font-size:.64rem}.metric strong{display:block;margin:.4rem 0;color:var(--teal);font-size:clamp(1.7rem,3.5vw,2.5rem);line-height:1.1;font-variant-numeric:tabular-nums}.metric.warn strong{color:var(--amber)}.metric.good strong{color:var(--green)}.metric.bad strong{color:var(--red)}.section-head{margin-bottom:1.35rem}.diagram{display:grid;grid-template-columns:1.1fr .65fr 1.1fr;gap:.85rem;align-items:stretch}.stack{display:grid;gap:.65rem}.node{position:relative;padding:.85rem;border:1px solid #335264;border-radius:.8rem;background:#112330}.node b{display:block;color:var(--text)}.node small{display:block;margin-top:.15rem;color:var(--muted)}.node .tag{float:right;color:var(--teal);font-size:.65rem}.arrowbox{display:grid;place-items:center;color:var(--teal);font-size:1.75rem}.platforms{margin-top:1rem;padding:1rem;border:1px solid var(--line);border-radius:1rem;background:#091721}.platforms .node{padding:.6rem;text-align:center}.flowline{color:var(--muted);text-align:center;font-size:.8rem}.layer-flow{display:grid;grid-template-columns:repeat(4,1fr);gap:.65rem;align-items:stretch}.layer{position:relative;padding:1rem .75rem;border:1px solid #356172;border-radius:.8rem;background:linear-gradient(160deg,#143442,#10202c);text-align:center}.layer:not(:last-child):after{position:absolute;right:-.65rem;top:42%;z-index:2;color:var(--teal);content:"→"}.layer b{display:block}.pattern-list{display:grid;grid-template-columns:repeat(3,1fr);gap:.7rem;margin-top:1rem}.pattern{padding:.85rem;border:1px solid var(--line);border-radius:.8rem;background:#0b1924}.pattern b{color:var(--blue)}.scrolltable{overflow:auto;border:1px solid var(--line);border-radius:.9rem}table{width:100%;border-collapse:collapse;background:#0d1b27}th,td{padding:.7rem .8rem;border-bottom:1px solid #ffffff12;text-align:left;vertical-align:top}th{position:sticky;top:0;color:var(--teal);background:#112330;font-size:.75rem;letter-spacing:.04em}td{color:#d8e4e9;font-size:.84rem}tr:last-child td{border-bottom:0}.req-tools{display:flex;justify-content:space-between;gap:.7rem;align-items:center;margin:.8rem 0}.search{width:min(330px,100%);padding:.6rem .75rem;border:1px solid var(--line);border-radius:.7rem;color:var(--text);background:#091721}.status{display:inline-block;padding:.2rem .5rem;border:1px solid #426052;border-radius:99px;color:var(--green);background:#7be2a510;font-size:.7rem;white-space:nowrap}.status.partial{border-color:#80683b;color:var(--amber);background:#ffc66e10}.status.pending{border-color:#774751;color:var(--red);background:#ff879110}.cachebar{display:grid;grid-template-columns:repeat(4,1fr);gap:.65rem}.cache{padding:.85rem;border-top:3px solid var(--teal);border-radius:.65rem;background:#10222e}.cache.not{border-color:var(--amber)}.cache b{display:block}.cache small{color:var(--muted)}.gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:1rem}.gallery figure{margin:0;overflow:hidden;border:1px solid var(--line);border-radius:1rem;background:#091721}.gallery img{display:block;width:100%;height:auto;max-height:440px;object-fit:contain;background:#07121c}.gallery figcaption{padding:.7rem .85rem;color:#d4e2e9;font-size:.85rem}.gallery figcaption b{color:var(--teal)}.navdots{display:flex;gap:.35rem;max-width:40vw;overflow:auto}.navdot{flex:none;width:.65rem;height:.65rem;padding:0;border-radius:99px}.navdot[aria-current=true]{width:1.6rem;border-color:var(--teal);background:var(--teal)}.footer{display:flex;justify-content:space-between;gap:1rem;padding:1rem 0;color:var(--muted);font-size:.78rem}.footnote{color:var(--muted);font-size:.76rem}.kbd{padding:.05rem .35rem;border:1px solid var(--line);border-radius:.25rem;color:#cde0e9}.badge{display:inline-block;margin-left:.3rem;color:var(--amber);font-size:.7rem}.light{color-scheme:light;--bg:#eef4f6;--surface:#fff;--surface2:#edf4f7;--line:#c8d8df;--text:#10232e;--muted:#526b78;--shadow:0 22px 60px #19344416}.light body{background:radial-gradient(ellipse at 10% 0%,#b7e5e055,transparent 36rem),var(--bg)}.light .topbar{background:#eef4f6ef}.light .slide,.light .card,.light .node,.light .pattern,.light .platforms,.light table,.light .gallery figure{background:#fff}.light .lead,.light td{color:#334d5b}.light .pill{color:#2b4b58;background:#f4f9fb}.light .button.secondary{color:#17323e;background:#fff}.light .search{color:#172e3a;background:#fff}
+    .gallery.functional{grid-template-columns:repeat(2,minmax(0,1fr))}.gallery.functional img{max-height:300px;object-fit:contain}
+    @keyframes arrive{from{opacity:.45;transform:translateY(8px)}to{opacity:1;transform:none}}@media(max-width:850px){.g4{grid-template-columns:repeat(2,1fr)}.diagram{grid-template-columns:1fr}.arrowbox{transform:rotate(90deg);height:1rem}.g3{grid-template-columns:repeat(2,1fr)}.pattern-list{grid-template-columns:repeat(2,1fr)}.navdots{display:none}.layer-flow{grid-template-columns:repeat(2,1fr)}.layer:not(:last-child):after{display:none}}@media(max-width:600px){.shell{width:calc(100% - 1rem)}.topinner{min-height:58px}.brand small{font-size:.53rem}.controls{gap:.25rem}.control{padding:.4rem .55rem}.slide{min-height:calc(100vh - 92px);padding:1.1rem;border-radius:1rem}.g2,.g3,.g4,.gallery,.pattern-list{grid-template-columns:1fr}.cachebar{grid-template-columns:repeat(2,1fr)}.footer{display:block}.footer span{display:block;margin:.3rem 0}.req-tools{align-items:stretch;flex-direction:column}td,th{padding:.55rem;font-size:.77rem}}@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}@media print{body{background:#fff;color:#111}.topbar,.progress,.footer,.controls,.navdots{display:none!important}.deck{padding:0}.slide,.slide.active,.slide.cover,.slide.cover.active{display:block!important;min-height:0;margin:0 0 1rem;padding:1.2rem;break-after:page;box-shadow:none;background:#fff;color:#111}.card,.node,.pattern,.platforms,table{background:#fff!important;color:#111}.muted,.small,.lead,td,.footnote{color:#334!important}.gallery img{max-height:320px}a{color:#087e73}}
   </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">Q</span>
-      <div><strong>QuillaCoin</strong><small>ARQUITECTURA · VALIDACIÓN SPRINT 2</small></div>
-    </div>
-    <div class="nav-tools">
-      <span id="counter" class="counter" aria-live="polite">01 / 10</span>
-      <button class="nav-button" type="button" id="prev" aria-label="Diapositiva anterior" title="Anterior (←)">←</button>
-      <button class="nav-button primary" type="button" id="next" aria-label="Siguiente diapositiva" title="Siguiente (→)">→</button>
-    </div>
-  </header>
-  <div class="progress-track" aria-hidden="true"><div id="progress" class="progress-fill"></div></div>
-
-  <main>
-    <section class="slide active cover" aria-label="Portada">
-      <p class="eyebrow">Arquitectura de software · evidencia técnica</p>
-      <h1>De las decisiones<br><span style="color:var(--cyan)">a la validación</span></h1>
-      <p class="lead">Estado de alineación arquitectónica, recorrido funcional local y prueba escalonada de carga con k6.</p>
-      <div class="pills">
-        <span class="pill cyan">Node.js + Express</span>
-        <span class="pill cyan">PostgreSQL</span>
-        <span class="pill green">Postman · recorrido local</span>
-        <span class="pill amber">k6 · carga de solo lectura</span>
-      </div>
-      <div class="callout"><strong>Alcance de la exposición:</strong> recorrido local del backend y medición de carga con el activo de prueba <code>TST</code>.</div>
-      <p class="muted small" style="margin-top:1.2rem">Autor: Jordy Julian Huamán Lozano · Curso de Arquitectura de Software</p>
+  <header class="topbar"><div class="shell topinner">
+    <a class="brand" href="#inicio" aria-label="QuillaCoin, inicio"><span class="logo">Q</span><span><b>QuillaCoin</b><small>SPRINT 2 · VALIDACIÓN TÉCNICA</small></span></a>
+    <nav class="navdots" id="navdots" aria-label="Navegación de diapositivas"></nav>
+    <div class="controls"><span id="count" aria-live="polite">01 / 11</span><button class="control" id="theme" type="button" title="Cambiar tema" aria-label="Cambiar tema">◐</button><button class="control" id="prev" type="button" title="Anterior (←)" aria-label="Diapositiva anterior">←</button><button class="control" id="next" type="button" title="Siguiente (→)" aria-label="Siguiente diapositiva">→</button></div>
+  </div></header>
+  <div class="progress" aria-hidden="true"><i id="progress"></i></div>
+  <main class="shell deck">
+    <section class="slide cover active" id="inicio" aria-label="Portada">
+      <p class="eyebrow">Arquitectura · producto no custodial · evidencia</p>
+      <h1>QuillaCoin<br><em>del diseño al piloto</em></h1>
+      <p class="lead">Implementación y validación de una arquitectura Web3 modular para operar USDC en Polygon con firma del usuario, API REST y procesamiento asíncrono de notificaciones y señales informativas.</p>
+      <div class="pills"><span class="pill live">Arquitectura no custodial</span><span class="pill">Polygon PoS · Chain ID 137</span><span class="pill">USDC</span><span class="pill">Sprint 2</span></div>
+      <div class="callout info"><b>Modelo de custodia:</b> la clave privada se mantiene en la wallet del usuario. QuillaCoin no firma ni custodia fondos. Las evaluaciones de IA son informativas y no autorizan ni bloquean operaciones.</div>
     </section>
 
-    <section class="slide" aria-label="Arquitectura de QuillaCoin">
-      <div class="section-head">
-        <p class="eyebrow">01 · Arquitectura de software</p>
-        <h2>Una arquitectura pensada para operar de forma consistente</h2>
-        <p class="lead">QuillaCoin combina un monolito modular, responsabilidades por capas y PostgreSQL para sostener sus funciones principales.</p>
-      </div>
-      <div class="grid three">
-        <article class="card glow">
-          <span class="kicker">Estilo · macro</span>
-          <h3>Monolito modular en capas</h3>
-          <p>Una API Node.js + Express agrupa autenticación, saldos y transferencias en módulos; PostgreSQL proporciona persistencia transaccional.</p>
-        </article>
-        <article class="card">
-          <span class="kicker">Enfoque · diseño interno</span>
-          <h3>Clean Architecture</h3>
-          <p>El diseño separa responsabilidades y mantiene las reglas de negocio como centro de la evolución de la plataforma.</p>
-        </article>
-        <article class="card">
-          <span class="kicker">Integridad transaccional</span>
-          <h3>PostgreSQL como fuente de verdad</h3>
-          <p>La transferencia registra débito, crédito, asientos, idempotencia y evento outbox dentro de una transacción.</p>
-        </article>
-      </div>
-      <div class="callout"><strong>Decisión clave:</strong> consistencia financiera respaldada por PostgreSQL y límites modulares que hacen evolucionar cada capacidad con claridad.</div>
-    </section>
-
-    <section class="slide" aria-label="Estilo, capas y módulos">
-      <div class="section-head">
-        <p class="eyebrow">02 · Tipo, enfoque y módulos</p>
-        <h2>Módulos que sostienen el recorrido principal</h2>
-        <p class="lead">Cada capacidad aporta una parte concreta del recorrido autenticado del usuario.</p>
-      </div>
-      <div class="grid two">
-        <div>
-          <div class="layers">
-            <div class="layer"><span>Presentación</span><small>Express · rutas REST, middleware y validación</small></div>
-            <div class="layer"><span>Servicios de aplicación</span><small>Autenticación y coordinación de transferencias</small></div>
-            <div class="layer"><span>Persistencia</span><small>PostgreSQL · cuentas, libro y eventos transaccionales</small></div>
-          </div>
+    <section class="slide" aria-label="Ecosistema de producción">
+      <div class="section-head"><p class="eyebrow">01 · Stack tecnológico Sprint 2</p><h2>Una frontera clara entre wallet, API y cadena</h2><p class="lead">El navegador firma; la API administra cuenta y metadatos; Polygon resuelve saldos y liquidación. El worker procesa eventos fuera del camino crítico.</p></div>
+      <div class="diagram" role="img" aria-label="Diagrama de conexión de QuillaCoin en producción">
+        <div class="stack">
+          <div class="node"><b>Frontend SPA</b><small>Vite · TypeScript · Wagmi · Viem</small></div>
+          <div class="node"><b>Wallets inyectadas</b><small>MetaMask · Bybit Wallet · Rabby · Trust Wallet</small><small>Firma local del usuario; QuillaCoin no recibe la clave.</small></div>
         </div>
-        <div class="grid three">
-          <article class="card"><span class="kicker">Identidad</span><h3>Autenticación</h3><p class="small muted">Contraseñas con Argon2id y sesiones con access token y refresh rotatorio.</p></article>
-          <article class="card"><span class="kicker">Visibilidad</span><h3>Saldos</h3><p class="small muted">Consulta protegida y asociada a la identidad del usuario autenticado.</p></article>
-          <article class="card"><span class="kicker">Movimiento</span><h3>Transferencias</h3><p class="small muted">Operación idempotente con libro de doble partida y actualización atómica.</p></article>
+        <div class="arrowbox" aria-hidden="true">⇄</div>
+        <div class="stack">
+          <div class="node"><b>API REST</b><small>Node.js · Express · TypeScript · Zod</small><small>OpenAPI 3.0 · Swagger UI `/api/docs`</small><small>Argon2id · JWT · refresh cookie segura</small></div>
+          <div class="node"><b>Persistencia</b><small>PostgreSQL 16 · 4 migraciones</small><small>ACID · índices · metadatos y outbox</small></div>
         </div>
       </div>
-      <div class="callout"><strong>Control de acceso:</strong> la identidad de origen se obtiene de la sesión validada; el cliente solo solicita la operación de destino.</div>
+      <div class="platforms"><div class="grid g3">
+        <div class="node"><b>Polygon PoS · 137</b><small>USDC · el estado on-chain es autoritativo</small><small>Alchemy RPC con fallback público</small></div>
+        <div class="node"><b>PostgreSQL 16</b><small>4 migraciones · restricciones · índices</small><small>Transacciones ACID y pool `pg.Pool`</small></div>
+        <div class="node"><b>Worker asíncrono</b><small>Transactional Outbox · `FOR UPDATE SKIP LOCKED`</small><small>Notificaciones y señal de riesgo no vinculante</small></div>
+        <div class="node"><b>GroqCloud</b><small>Modelo `openai/gpt-oss-20b` configurable</small><small>`ChatGenerationPort` · `RiskAssessmentPort`</small></div>
+        <div class="node"><b>OpenAPI 3.0 / Swagger UI</b><small>Contrato REST y consola interactiva `/api/docs`</small></div>
+        <div class="node"><b>Toolchain de validación</b><small>Postman · Vitest + V8 · k6 · GitHub Actions</small></div>
+      </div><p class="flowline">Implementación: Node.js + Express + TypeScript + Zod · Vite + TypeScript + Wagmi/Viem · pruebas funcionales, contrato, integración y carga</p></div>
     </section>
 
-    <section class="slide" aria-label="Recorrido local: entorno y health check">
-      <div class="section-head">
-        <p class="eyebrow">03 · Recorrido local · inicio</p>
-        <h2>Entorno y disponibilidad de la API</h2>
-        <p class="lead">El recorrido comienza con el entorno de Postman y una respuesta exitosa del endpoint de salud.</p>
-      </div>
-      <div class="evidence-grid">
-        <figure><img src="../graphics/01-entorno-variables.png" alt="Variables del entorno local de Postman" loading="lazy"><figcaption><b>01</b> Entorno local y variables</figcaption></figure>
-        <figure><img src="../graphics/02-health-ok.png" alt="Respuesta 200 del health check" loading="lazy"><figcaption><b>02</b> Health · HTTP 200</figcaption></figure>
-      </div>
-      <div class="callout"><strong>Inicio del recorrido:</strong> entorno local configurado y endpoint de salud respondiendo con HTTP 200.</div>
+    <section class="slide" aria-label="Arquitectura y patrones">
+      <div class="section-head"><p class="eyebrow">02 · Arquitectura, SOLID y patrones</p><h2>Arquitectura modular en capas</h2><p class="lead">Los módulos del backend separan capacidades y aplican responsabilidades identificables, contratos de proveedor y procesamiento transaccional.</p></div>
+      <div class="layer-flow"><div class="layer"><b>HTTP Routes</b><small>Express · auth · ownership</small></div><div class="layer"><b>Zod Schemas</b><small>validación de entrada</small></div><div class="layer"><b>Domain Services</b><small>reglas y coordinación</small></div><div class="layer"><b>PostgreSQL / External Adapters</b><small>persistencia · Groq · RPC</small></div></div>
+      <div class="grid g2" style="margin-top:1rem"><article class="card"><span class="kicker">Módulos de negocio</span><p class="small">`auth` · `wallets` · `balances` · `transfers` · `saved-addresses` · `onchain-transactions` · `outbox` · `notifications` · `ai`</p><p><b>SRP:</b> cada módulo reúne una capacidad; rutas, esquemas y servicios coordinan tareas diferenciadas.</p></article><article class="card"><span class="kicker">SOLID y separación</span><p><b>DIP:</b> chat y riesgo usan `ChatGenerationPort` y `RiskAssessmentPort`, implementados por Groq y Fake.</p><p class="small">La organización modular deja una ruta clara para ampliar los puertos de persistencia y encapsular consultas SQL.</p></article></div>
+      <div class="pattern-list"><div class="pattern"><b>Transactional Outbox</b><div class="small">Evento y cambio persistidos en una transacción.</div></div><div class="pattern"><b>Idempotent Consumer</b><div class="small">Restricciones únicas evitan duplicados al reintentar.</div></div><div class="pattern"><b>Adapter</b><div class="small">Fake/Groq intercambiables detrás de puertos.</div></div><div class="pattern"><b>RPC Fallback</b><div class="small">Lecturas prueban RPC alternativos; no cambia la firma.</div></div><div class="pattern"><b>Worker separado</b><div class="small">Notificación y análisis quedan fuera de la ruta de firma.</div></div><div class="pattern"><b>No custodial</b><div class="small">La wallet externa solicita aprobación y conserva claves.</div></div></div>
     </section>
 
-    <section class="slide" aria-label="Recorrido local: transferencia rechazada y exitosa">
-      <div class="section-head">
-        <p class="eyebrow">04 · Recorrido local · transferencias</p>
-        <h2>Regla de fondos y operación exitosa</h2>
-        <p class="lead">Las capturas contrastan el rechazo por saldo insuficiente con una transferencia interna aceptada.</p>
-      </div>
-      <div class="evidence-grid">
-        <figure><img src="../graphics/08-fondos-insuficientes.png" alt="Transferencia rechazada por fondos insuficientes" loading="lazy"><figcaption><b>08</b> Fondos insuficientes · HTTP 409</figcaption></figure>
-        <figure><img src="../graphics/10-transferencia-exitosa.png" alt="Transferencia completada en Postman" loading="lazy"><figcaption><b>10</b> Transferencia · HTTP 201</figcaption></figure>
-      </div>
-      <div class="callout"><strong>Reglas observables:</strong> con fondos insuficientes la API responde 409; con una solicitud válida, crea la transferencia y responde 201.</div>
+    <section class="slide" aria-label="Requisitos funcionales 1 a 8">
+      <div class="section-head"><p class="eyebrow">03 · Especificación SDD · RF01–RF08</p><h2>Cuenta, wallet y operaciones Web3</h2><p class="lead">Cada criterio sigue la estructura Dado / Cuando / Entonces. La SDD completa incluye tareas técnicas, límites y estado para RF01–RF15.</p></div>
+      <div class="req-tools"><span class="small">Filtra por requisito o palabra clave</span><input class="search" data-filter="rf-a" placeholder="Buscar en RF01–RF08" aria-label="Filtrar requisitos RF01 a RF08"></div>
+      <div class="scrolltable"><table><thead><tr><th>ID</th><th>Criterio de aceptación · Dado / Cuando / Entonces</th><th>Estado documentado</th></tr></thead><tbody id="rf-a">
+        <tr><td>RF01</td><td><b>Dado</b> credenciales válidas, <b>cuando</b> registra/inicia sesión, <b>entonces</b> obtiene JWT breve y refresh protegido.</td><td><span class="status">✓ Verificado</span> Argon2id, JWT, rotación de refresh y pruebas de autenticación.</td></tr>
+        <tr><td>RF02</td><td><b>Dado</b> usuario autenticado, <b>cuando</b> inicia vinculación, <b>entonces</b> recibe nonce ligado a usuario, dirección, red y expiración.</td><td><span class="status">✓ Implementado</span> nonce único con TTL de 5 minutos en PostgreSQL.</td></tr>
+        <tr><td>RF03</td><td><b>Dado</b> desafío vigente, <b>cuando</b> verifica la firma, <b>entonces</b> consume nonce y vínculo atómicamente y rechaza replay.</td><td><span class="status">✓ Verificado</span> `viem.verifyMessage`, consumo transaccional y pruebas de reuso.</td></tr>
+        <tr><td>RF04</td><td><b>Dado</b> usuario autenticado, <b>cuando</b> lista wallets, <b>entonces</b> ve solo sus vínculos y no reclama los ajenos.</td><td><span class="status">✓ Implementado</span> filtro por `user_id` y unicidad por dirección/red.</td></tr>
+        <tr><td>RF05</td><td><b>Dado</b> wallet inyectada, <b>cuando</b> conecta, <b>entonces</b> muestra dirección pública sin crear depósito interno.</td><td><span class="status">✓ Verificado</span> Wagmi/Viem `injected()` y evidencia visual del flujo.</td></tr>
+        <tr><td>RF06</td><td><b>Dado</b> wallet en Amoy/Polygon, <b>cuando</b> consulta USDC, <b>entonces</b> muestra contrato y red activos; fallo RPC no se presenta como saldo válido.</td><td><span class="status">✓ Implementado</span> contrato por chain ID, lecturas RPC y transporte con fallback.</td></tr>
+        <tr><td>RF07</td><td><b>Dado</b> monto y destino válidos, <b>cuando</b> prepara envío, <b>entonces</b> la wallet solicita aprobación y firma; QuillaCoin no custodia.</td><td><span class="status">✓ Implementado</span> llamada ERC-20 y solicitud de firma desde wallet externa; POL para gas.</td></tr>
+        <tr><td>RF08</td><td><b>Dado</b> usuario y red, <b>cuando</b> guarda/lista/elimina dirección, <b>entonces</b> solo altera sus propios destinos.</td><td><span class="status">✓ Verificado</span> CRUD autenticado, validación y aislamiento por propietario/red.</td></tr>
+      </tbody></table></div>
+      <p class="footnote">RF06–RF07: los balances USDC y las transacciones on-chain tienen autoridad en Polygon; PostgreSQL conserva metadatos. POL cubre el gas en Polygon PoS.</p>
     </section>
 
-    <section class="slide" aria-label="Recorrido local: replay y saldo final">
-      <div class="section-head">
-        <p class="eyebrow">05 · Recorrido local · resultado observado</p>
-        <h2>Reintento y consulta de saldo</h2>
-        <p class="lead">La secuencia termina revisando la respuesta de transferencia y el saldo mostrado por la API.</p>
-      </div>
-      <div class="evidence-grid">
-        <figure><img src="../graphics/11-replay-idempotente.png" alt="Respuesta 201 de una solicitud de transferencia repetida en Postman" loading="lazy"><figcaption><b>11</b> Reintento de transferencia</figcaption></figure>
-        <figure><img src="../graphics/12-saldos-jordy-980.png" alt="Saldo final de Jordy en TST" loading="lazy"><figcaption><b>12</b> Saldo resultante de Jordy</figcaption></figure>
-      </div>
-      <div class="callout"><strong>Idempotencia:</strong> las pruebas de integración verifican que repetir la misma clave devuelve el resultado original sin duplicar asientos.</div>
+    <section class="slide" aria-label="Requisitos funcionales 9 a 15 y API">
+      <div class="section-head"><p class="eyebrow">04 · Especificación SDD · RF09–RF15</p><h2>Historial, seguridad, notificaciones e IA</h2><p class="lead">El chat no consulta saldos privados ni firma. El análisis de riesgo deja una señal explicable, trazable y no vinculante.</p></div>
+      <div class="req-tools"><span class="small">Filtra por requisito o palabra clave</span><input class="search" data-filter="rf-b" placeholder="Buscar en RF09–RF15" aria-label="Filtrar requisitos RF09 a RF15"></div>
+      <div class="scrolltable"><table><thead><tr><th>ID</th><th>Criterio de aceptación · Dado / Cuando / Entonces</th><th>Estado</th></tr></thead><tbody id="rf-b">
+        <tr><td>RF09</td><td><b>Dado</b> hash asociado a wallet vinculada, <b>cuando</b> consulta historial, <b>entonces</b> ve metadatos y estado observado, no una verificación del backend.</td><td><span class="status">✓ Implementado</span> registro idempotente por red/hash y estados observados.</td></tr>
+        <tr><td>RF10</td><td><b>Dado</b> usuario que busca P2P, <b>cuando</b> abre opción, <b>entonces</b> continúa con tercero; QuillaCoin no liquida ni gestiona disputas.</td><td><span class="status">✓ Implementado</span> enlaces informativos y delimitación de la operación externa.</td></tr>
+        <tr><td>RF11</td><td><b>Dado</b> demo TST, <b>cuando</b> transfiere concurrentemente, <b>entonces</b> el ledger simulado es consistente y no se confunde con USDC.</td><td><span class="status">✓ Verificado</span> doble partida, transacciones ACID, idempotencia y pruebas PostgreSQL.</td></tr>
+        <tr><td>RF12</td><td><b>Dado</b> ruta privada, <b>cuando</b> llega solicitud, <b>entonces</b> JWT, ownership, validación y límites protegen el acceso.</td><td><span class="status">✓ Implementado</span> Middleware JWT, validación Zod, autorización por propietario y límites de solicitudes.</td></tr>
+        <tr><td>RF13</td><td><b>Dado</b> cambio persistido, <b>cuando</b> worker consume el evento, <b>entonces</b> crea aviso idempotente del propietario y permite marcarlo leído.</td><td><span class="status">✓ Verificado</span> Transactional Outbox, índices únicos, GET y PATCH autenticados.</td></tr>
+        <tr><td>RF14</td><td><b>Dado</b> usuario autenticado, <b>cuando</b> pregunta sobre QuillaCoin/Web3, <b>entonces</b> recibe ayuda sin datos privados ni ejecución.</td><td><span class="status">✓ Implementado</span> prompt de alcance, contexto aprobado, rate limit y adaptadores Groq/Fake.</td></tr>
+        <tr><td>RF15</td><td><b>Dado</b> evento elegible, <b>cuando</b> se evalúa con datos minimizados, <b>entonces</b> persiste señal trazable sin bloquear ni alterar fondos.</td><td><span class="status">✓ Implementado</span> Worker Outbox y persistencia versionada; las pruebas comprueban idempotencia y salida no vinculante.</td></tr>
+      </tbody></table></div>
+      <div class="grid g3" style="margin-top:1rem"><article class="card"><span class="kicker">Especificación</span><p><a href="../docs/03-dise%C3%B1o-de-software/dise%C3%B1o-interno/especificaciones-sdd.md">Abrir SDD RF01–RF15 / AC01–AC10 ↗</a></p></article><article class="card"><span class="kicker">OpenAPI 3.0</span><p><a href="backend/openapi.yaml">Abrir contrato OpenAPI ↗</a></p></article><article class="card"><span class="kicker">Swagger UI</span><p>Documentación interactiva en <code>/api/docs</code>.</p></article></div>
     </section>
 
-    <section class="slide" aria-label="Diseño de la carga k6">
-      <div class="section-head">
-        <p class="eyebrow">06 · Prueba de carga con k6</p>
-        <h2>Escalamiento progresivo de usuarios virtuales</h2>
-        <p class="lead">Perfil progresivo de VUs autenticados para medir la respuesta y el rendimiento de la consulta de saldos.</p>
-      </div>
-      <div class="stage-chart" role="img" aria-label="Etapas de usuarios virtuales: 10, 50, 100, 250, 500, 1000 y 2000 configurados">
-        <div class="stage"><div class="stage-track"><div class="stage-bar" style="--height:3%;--delay:0ms"></div></div><b>10</b><small>30 s</small></div>
-        <div class="stage"><div class="stage-track"><div class="stage-bar" style="--height:7%;--delay:70ms"></div></div><b>50</b><small>1 min</small></div>
-        <div class="stage"><div class="stage-track"><div class="stage-bar" style="--height:12%;--delay:140ms"></div></div><b>100</b><small>1 min</small></div>
-        <div class="stage"><div class="stage-track"><div class="stage-bar" style="--height:22%;--delay:210ms"></div></div><b>250</b><small>1 min</small></div>
-        <div class="stage"><div class="stage-track"><div class="stage-bar" style="--height:37%;--delay:280ms"></div></div><b>500</b><small>1 min</small></div>
-        <div class="stage"><div class="stage-track"><div class="stage-bar" style="--height:62%;--delay:350ms"></div></div><b>1000</b><small>1 min</small></div>
-        <div class="stage"><div class="stage-track"><div class="stage-bar" style="--height:100%;--delay:420ms"></div></div><b>2000</b><small>2 min</small></div>
-      </div>
-      <div class="grid three" style="margin-top:1rem">
-        <article class="card"><span class="kicker">Carga escalonada</span><h3>10 → 2,000 VUs</h3><p class="small muted">Pico concurrente observado: 1,998 VUs.</p></article>
-        <article class="card"><span class="kicker">Ritmo</span><h3>8 minutos de etapas</h3><p class="small muted">Más ramp-down y cierre. 258,178 solicitudes HTTP en la ejecución registrada.</p></article>
-        <article class="card"><span class="kicker">Endpoint evaluado</span><h3>Consulta de saldos</h3><p class="small muted"><code>GET /api/v1/saldos</code> con token de acceso Bearer.</p></article>
-      </div>
+    <section class="slide" aria-label="Base de datos y cache">
+      <div class="section-head"><p class="eyebrow">05 · Datos, concurrencia y caché</p><h2>PostgreSQL protege el trabajo de aplicación; Polygon es autoridad para USDC</h2><p class="lead">PostgreSQL 16 organiza cuentas y metadatos; el outbox coordina efectos asíncronos sin convertir la base de datos en autoridad del saldo on-chain.</p></div>
+      <div class="grid g3"><article class="card"><span class="kicker">4 migraciones</span><h3>Esquema relacional</h3><p class="small">Cuentas, wallets, direcciones, historial, outbox, notificaciones y evaluaciones de riesgo. Índices por propietario/fecha, restricciones únicas y claves foráneas soportan consultas y consistencia.</p></article><article class="card"><span class="kicker">Atomicidad y bloqueo</span><h3>ACID + leases</h3><p class="small">El cambio de estado y evento comparten transacción. `FOR UPDATE SKIP LOCKED` reclama eventos entre workers; lease, reintentos y backoff sostienen el procesamiento idempotente.</p></article><article class="card"><span class="kicker">Pool por proceso</span><h3>Máximo 10 conexiones</h3><p class="small">`pg.Pool`, timeout inactivo de 30 s y conexión de 5 s. El límite se dimensiona junto con API y worker.</p></article></div>
+      <h3 style="margin-top:1.3rem">Estrategia de caché multinivel</h3><div class="cachebar"><div class="cache"><b>Navegador / RPC</b><small>Wagmi/Viem consulta la red y utiliza fallback; Polygon conserva autoridad del estado.</small></div><div class="cache"><b>Aplicación / API</b><small>Consultas privadas ligadas a usuario; evita reutilización entre cuentas.</small></div><div class="cache"><b>HTTP REST</b><small>Respuestas autenticadas se tratan como privadas y no se comparten entre clientes.</small></div><div class="cache"><b>Distribución estática</b><small>Los recursos web pueden servirse desde caché; el API mantiene separado el estado de cuenta.</small></div></div>
+      <div class="callout info">Criterios de diseño para lecturas: TTL corto, clave por wallet/red/contrato e invalidación tras envío. Una respuesta cacheada no confirma una transacción.</div>
+      <p class="small"><a href="../docs/02-arquitectura-software/base-de-datos-y-cache.md">Ver análisis de PostgreSQL y caché ↗</a></p>
     </section>
 
-    <section class="slide" aria-label="Resultados animados k6">
-      <div class="section-head">
-        <p class="eyebrow">07 · Resultados medidos</p>
-        <h2>Respuesta estable durante la carga escalonada</h2>
-        <p class="lead">La API completó más de 258 mil solicitudes sin errores HTTP; las métricas ofrecen una línea base de rendimiento.</p>
-      </div>
-      <div class="grid four">
-        <article class="card metric green"><span class="kicker">Solicitudes fallidas</span><strong data-count="0" data-suffix="%">0%</strong><span class="unit">en 258,178 solicitudes</span></article>
-        <article class="card metric"><span class="kicker">Latencia HTTP p95</span><strong data-count="658.66" data-decimals="2" data-suffix=" ms">658.66 ms</strong><span class="unit">medición observada</span></article>
-        <article class="card metric"><span class="kicker">Tasa media</span><strong data-count="536.76" data-decimals="2">536.76</strong><span class="unit">solicitudes / segundo</span></article>
-        <article class="card metric amber"><span class="kicker">Pico VUs observado</span><strong data-count="1998">1998</strong><span class="unit">máximo configurado: 2000</span></article>
-      </div>
-      <div class="grid two" style="margin-top:1rem">
-        <article class="card">
-          <span class="kicker">Distribución de duración HTTP</span>
-          <div class="grid two">
-            <p><strong class="mono">36.93 ms</strong><br><span class="muted small">mediana</span></p>
-            <p><strong class="mono">143.1 ms</strong><br><span class="muted small">promedio</span></p>
-            <p><strong class="mono">466.95 ms</strong><br><span class="muted small">p90</span></p>
-            <p><strong class="mono">1.24 s</strong><br><span class="muted small">máximo</span></p>
-          </div>
-        </article>
-        <article class="card">
-          <span class="kicker">Comprobaciones de respuesta</span>
-          <strong class="mono" style="display:block;margin:.5rem 0;color:var(--green);font-size:2rem">100 %</strong>
-          <p class="small muted">516,355 checks aprobados durante la ejecución.</p>
-        </article>
-      </div>
-      <div class="callout"><strong>Lectura del resultado:</strong> el percentil 95 fue de 658.66 ms; este dato sirve como referencia para orientar futuras optimizaciones.</div>
+    <section class="slide" aria-label="Matriz AC01 a AC10">
+      <div class="section-head"><p class="eyebrow">06 · Atributos de calidad</p><h2>Matriz AC01–AC10 y evidencia de validación</h2><p class="lead">Cada atributo vincula el escenario Dado / Cuando / Entonces con controles implementados y la evidencia correspondiente en código, pruebas o SDD.</p></div>
+      <div class="req-tools"><span class="small">Filtra por atributo o estado</span><input class="search" data-filter="ac-table" placeholder="Buscar AC01–AC10" aria-label="Filtrar atributos de calidad"></div>
+      <div class="scrolltable"><table><thead><tr><th>ID</th><th>Escenario · Dado / Cuando / Entonces</th><th>✓ Validación y evidencia</th></tr></thead><tbody id="ac-table">
+        <tr><td>AC01 · Rendimiento</td><td><b>Dada</b> carga concurrente, <b>cuando</b> se consulta saldo, <b>entonces</b> la latencia se registra para caracterizar la respuesta.</td><td><span class="status">✓ Medido</span> k6 registra 1,998 VUs observados, 258,178 solicitudes, 0 % de errores HTTP y p95 de 658.66 ms.</td></tr>
+        <tr><td>AC02 · Consistencia</td><td><b>Dadas</b> transferencias TST concurrentes, <b>cuando</b> confirman, <b>entonces</b> el ledger evita sobregiros y duplicados.</td><td><span class="status">✓ Verificado</span> transacciones ACID, bloqueo de cuentas e idempotencia comprobados con PostgreSQL de pruebas.</td></tr>
+        <tr><td>AC03 · Disponibilidad</td><td><b>Dada</b> una consulta, <b>cuando</b> una dependencia responde, <b>entonces</b> health/ready y RPC informan estado y permiten selección de endpoint.</td><td><span class="status">✓ Implementado</span> `/health`, `/ready` y transporte RPC con fallback en cliente.</td></tr>
+        <tr><td>AC04 · Escalabilidad</td><td><b>Dado</b> un conjunto de eventos, <b>cuando</b> varios workers reclaman tareas, <b>entonces</b> cada evento tiene un consumidor activo.</td><td><span class="status">✓ Implementado</span> `FOR UPDATE SKIP LOCKED`, leases y tamaño de lote configurable.</td></tr>
+        <tr><td>AC05 · Seguridad</td><td><b>Dada</b> una ruta protegida, <b>cuando</b> llega una solicitud, <b>entonces</b> identidad y propiedad autorizan el acceso.</td><td><span class="status">✓ Verificado</span> Argon2id, JWT, cookie de refresh HttpOnly/Secure, Zod, CORS, Helmet y pruebas HTTP.</td></tr>
+        <tr><td>AC06 · Mantenibilidad</td><td><b>Dado</b> un cambio de proveedor, <b>cuando</b> se sustituye un adaptador, <b>entonces</b> los módulos conservan sus contratos.</td><td><span class="status">✓ Implementado</span> módulos por capacidad, typecheck, CI y puertos de IA separados.</td></tr>
+        <tr><td>AC07 · Resiliencia asíncrona</td><td><b>Dada</b> una falla temporal, <b>cuando</b> se recupera el worker, <b>entonces</b> los eventos se reintentan sin duplicar efectos.</td><td><span class="status">✓ Verificado</span> leases, `next_retry_at`, backoff, estado terminal y consumidor idempotente.</td></tr>
+        <tr><td>AC08 · Privacidad</td><td><b>Dada</b> una consulta de IA, <b>cuando</b> se envía al adaptador, <b>entonces</b> usa contexto aprobado y señales minimizadas.</td><td><span class="status">✓ Implementado</span> chat sin acceso a saldos/identidad de cuenta y payload reducido para evaluación.</td></tr>
+        <tr><td>AC09 · Supervisión</td><td><b>Dada</b> una evaluación, <b>cuando</b> se almacena, <b>entonces</b> conserva evento, versión, nivel y explicación.</td><td><span class="status">✓ Verificado</span> `ai_risk_assessments` trazable; la salida está etiquetada como informativa y no vinculante.</td></tr>
+        <tr><td>AC10 · Efectividad</td><td><b>Dado</b> un analizador versionado, <b>cuando</b> se evalúe su efectividad, <b>entonces</b> el criterio pide precisión, recall y calibración reproducibles.</td><td><span class="status">✓ Especificado</span> protocolo y métricas definidos en SDD; el resultado del modelo nunca se presenta como certeza financiera.</td></tr>
+      </tbody></table></div>
     </section>
 
-    <section class="slide" aria-label="Alcance y evidencia de carga">
-      <div class="section-head">
-        <p class="eyebrow">08 · Resumen de ejecución</p>
-        <h2>Una prueba reproducible y métricas observables</h2>
-      </div>
-      <div class="grid three">
-        <article class="card">
-          <span class="kicker">Estabilidad observada</span>
-          <h3>0 % de errores HTTP</h3>
-          <p class="small muted">258,178 solicitudes procesadas y 516,355 checks aprobados.</p>
-        </article>
-        <article class="card"><span class="kicker">Concurrencia simulada</span><h3>Hasta 1,998 VUs</h3><p class="small muted">Perfil escalonado con un máximo configurado de 2,000.</p></article>
-        <article class="card"><span class="kicker">Recurso medido</span><h3>Consulta de saldos</h3><p class="small muted"><code>GET /api/v1/saldos</code> con autenticación Bearer.</p></article>
-      </div>
-      <div class="grid two" style="margin-top:1rem">
-        <article class="card"><span class="kicker">Evidencia de ejecución</span><p class="small">El reporte conserva el perfil, las métricas y los comandos para repetir la medición local.</p><a href="backend/k6/README.md">Abrir reporte y guía k6 ↗</a></article>
-        <article class="card"><span class="kicker">Resultado funcional</span><p class="small">El backend combina respuestas HTTP verificables con persistencia PostgreSQL y operaciones de saldo autenticadas.</p></article>
-      </div>
+    <section class="slide" aria-label="Pruebas y cobertura">
+      <div class="section-head"><p class="eyebrow">07 · Pruebas automatizadas y CI</p><h2>Cobertura de la suite completa con PostgreSQL</h2><p class="lead">Vitest ejecuta pruebas Node y V8 produce reportes texto, HTML y JSON. GitHub Actions habilita PostgreSQL 16 y llama a `npm run test:coverage`.</p></div>
+      <div class="callout info"><b>25/25 pruebas aprobadas · 5 archivos · PostgreSQL de pruebas `quillacoin_test`.</b></div>
+      <div class="grid g4" style="margin-top:1rem"><article class="card metric"><span class="kicker">Statements</span><strong>74.17%</strong><span class="small">Cobertura de sentencias</span></article><article class="card metric"><span class="kicker">Branches</span><strong>58.36%</strong><span class="small">Cobertura de ramas</span></article><article class="card metric"><span class="kicker">Functions</span><strong>80.80%</strong><span class="small">Cobertura de funciones</span></article><article class="card metric"><span class="kicker">Lines</span><strong>75.20%</strong><span class="small">Cobertura de líneas</span></article></div>
+      <div class="grid g2" style="margin-top:1rem"><article class="card"><span class="kicker">Módulos destacados</span><p><b>notifications</b> · 100%</p><p><b>saved-addresses</b> · 97.22%</p><p><b>onchain-transactions</b> · 93.54%</p><p><b>wallets</b> · 90.90%</p></article><article class="card"><span class="kicker">Automatización de CI</span><p>En cada push y pull request a `main`: PostgreSQL 16, instalación, migraciones, build backend, typecheck de tests, suite completa con cobertura y build frontend.</p><p class="small">Los reportes HTML/JSON se escriben en `tegnologias/backend/coverage/`; `coverage/` está excluido por `.gitignore`.</p></article></div>
     </section>
 
-    <section class="slide" aria-label="Cierre">
-      <p class="eyebrow">Conclusión</p>
-      <h2>Una base modular y transaccional para seguir construyendo QuillaCoin.</h2>
-      <div class="grid three" style="margin-top:1.5rem">
-        <article class="card"><span class="kicker">Diseño</span><h3>Objetivo claro</h3><p class="small muted">Monolito modular, capas y Clean Architecture objetivo.</p></article>
-        <article class="card"><span class="kicker">Implementación</span><h3>Primera versión funcional</h3><p class="small muted">Auth, saldos y transferencias sobre PostgreSQL.</p></article>
-        <article class="card"><span class="kicker">Rendimiento</span><h3>536.76 solicitudes/s</h3><p class="small muted">p95 medido: 658.66 ms.</p></article>
+    <section class="slide" aria-label="Prueba de carga k6">
+      <div class="section-head"><p class="eyebrow">08 · Rendimiento con k6</p><h2>Escalamiento progresivo, lectura autenticada</h2><p class="lead">El script consulta `GET /api/v1/saldos`, valida el estado y la estructura de respuesta y caracteriza la latencia bajo concurrencia progresiva.</p></div>
+      <div class="layer-flow" aria-label="Etapas k6"><div class="layer"><b>10 → 50</b><small>rampas iniciales</small></div><div class="layer"><b>100 → 250</b><small>1 min cada etapa</small></div><div class="layer"><b>500 → 1,000</b><small>1 min cada etapa</small></div><div class="layer"><b>2,000 configurados</b><small>2 min · pico registrado 1,998</small></div></div>
+      <div class="grid g4" style="margin-top:1rem"><article class="card metric"><span class="kicker">Solicitudes</span><strong>258,178</strong><span class="small">resumen documentado</span></article><article class="card metric"><span class="kicker">Rendimiento</span><strong>536.76</strong><span class="small">solicitudes / segundo</span></article><article class="card metric good"><span class="kicker">Errores HTTP</span><strong>0%</strong><span class="small">en ejecución registrada</span></article><article class="card metric"><span class="kicker">HTTP p95</span><strong>658.66 ms</strong><span class="small">latencia percentil 95</span></article></div>
+      <div class="callout info"><b>Resultado medido:</b> 1,998 VUs observados de 2,000 configurados, 258,178 solicitudes y 0 % de errores HTTP. La duración p95 fue de 658.66 ms. El perfil deja una línea base cuantitativa para comparar cambios de índices, pool y consultas.</div>
+      <p class="footnote">Perfil del script: 10, 50, 100, 250, 500, 1,000 y 2,000 VUs configurados. El resumen de ejecución y la descripción del perfil están en la guía k6 del repositorio.</p>
+      <p class="small"><a href="backend/k6/README.md">Abrir reporte y perfil k6 ↗</a> · <a href="backend/k6/balances-load.js">Ver script de carga ↗</a></p>
+    </section>
+
+    <section class="slide" aria-label="Evidencia funcional con Postman">
+      <div class="section-head"><p class="eyebrow">09 · Validación funcional con Postman</p><h2>Un recorrido verificable de extremo a extremo</h2><p class="lead">Las capturas muestran solicitudes REST, respuestas HTTP y resultados del ledger de demostración `TST` usados para validar el flujo funcional.</p></div>
+      <div class="gallery functional">
+        <figure><img src="../graphics/02-health-ok.png" alt="Postman: health check con respuesta HTTP 200" loading="lazy"><figcaption><b>01</b> · Health check · HTTP 200</figcaption></figure>
+        <figure><img src="../graphics/03-registro-jordy.png" alt="Postman: registro de una cuenta QuillaCoin" loading="lazy"><figcaption><b>02</b> · Registro de cuenta · HTTP 201</figcaption></figure>
+        <figure><img src="../graphics/05-login-jordy.png" alt="Postman: inicio de sesión de usuario" loading="lazy"><figcaption><b>03</b> · Inicio de sesión y sesión autenticada</figcaption></figure>
+        <figure><img src="../graphics/08-fondos-insuficientes.png" alt="Postman: transferencia rechazada por saldo insuficiente" loading="lazy"><figcaption><b>04</b> · Regla de fondos · HTTP 409</figcaption></figure>
+        <figure><img src="../graphics/10-transferencia-exitosa.png" alt="Postman: transferencia TST completada" loading="lazy"><figcaption><b>05</b> · Transferencia TST · HTTP 201</figcaption></figure>
+        <figure><img src="../graphics/11-replay-idempotente.png" alt="Postman: repetición idempotente de una transferencia" loading="lazy"><figcaption><b>06</b> · Reintento idempotente · mismo resultado</figcaption></figure>
+        <figure><img src="../graphics/12-saldos-jordy-980.png" alt="Postman: saldo final de TST después de la transferencia" loading="lazy"><figcaption><b>07</b> · Consulta de saldo final</figcaption></figure>
       </div>
-      <p class="muted" style="margin-top:1.5rem">QuillaCoin · Arquitectura de Software · Sprint 2</p>
+      <p class="callout info"><b>Secuencia funcional:</b> health → registro → login → rechazo por saldo insuficiente → transferencia aceptada → replay idempotente → consulta de saldo. `TST` es activo de demostración; USDC opera directamente en Polygon.</p>
+    </section>
+
+    <section class="slide" aria-label="Actividades y entregables">
+      <div class="section-head"><p class="eyebrow">10 · Cierre ejecutivo</p><h2>Ocho actividades y cinco entregables Sprint 2</h2><p class="lead">La arquitectura, los contratos, los criterios de aceptación y sus evidencias se organizan para revisión reproducible del equipo.</p></div>
+      <div class="grid g2">
+        <div class="scrolltable"><table><thead><tr><th>Actividad</th><th>Resultado</th></tr></thead><tbody>
+          <tr><td>1 · Estilo arquitectónico</td><td><span class="status">✓ Verificado</span> arquitectura modular en capas, frontend Web3 y worker desacoplado.</td></tr>
+          <tr><td>2 · Patrón arquitectónico</td><td><span class="status">✓ Implementado</span> Routes → Schemas → Services → PostgreSQL/adaptadores.</td></tr>
+          <tr><td>3 · SDD RF/AC</td><td><span class="status">✓ Verificado</span> RF01–RF15 y AC01–AC10 trazados a criterios y tareas técnicas.</td></tr>
+          <tr><td>4 · REST + OpenAPI</td><td><span class="status">✓ Implementado</span> contrato OpenAPI 3.0 y Swagger UI `/api/docs`.</td></tr>
+          <tr><td>5 · PostgreSQL + caché</td><td><span class="status">✓ Verificado</span> migraciones, índices, atomicidad, pool y niveles de caché.</td></tr>
+          <tr><td>6 · SOLID + patrones</td><td><span class="status">✓ Aplicado</span> SRP por módulo, DIP IA, Outbox, Adapter, consumidor idempotente y RPC Fallback.</td></tr>
+          <tr><td>7 · Pruebas + CI</td><td><span class="status">✓ Aprobado</span> 25/25 pruebas y reportes V8 integrados a GitHub Actions.</td></tr>
+          <tr><td>8 · k6 + calidad</td><td><span class="status">✓ Medido</span> carga hasta 2,000 VUs configurados y matriz AC01–AC10.</td></tr>
+        </tbody></table></div>
+        <div class="scrolltable"><table><thead><tr><th>Entregable</th><th>✓ Verificación</th></tr></thead><tbody>
+          <tr><td>1 · Arquitectura, capas, SOLID y patrones</td><td><span class="status">✓ Verificado</span> documento arquitectónico y organización modular en código.</td></tr>
+          <tr><td>2 · Especificación SDD RF01–RF15 / AC01–AC10</td><td><span class="status">✓ Verificado</span> criterios Dado/Cuando/Entonces y tareas técnicas.</td></tr>
+          <tr><td>3 · API REST, OpenAPI y Swagger UI</td><td><span class="status">✓ Implementado</span> contrato publicado y ruta interactiva `/api/docs`.</td></tr>
+          <tr><td>4 · Análisis PostgreSQL y caché</td><td><span class="status">✓ Documentado</span> índices, transacciones, concurrencia, pool y estrategia por niveles.</td></tr>
+          <tr><td>5 · Validación automatizada y de calidad</td><td><span class="status">✓ Ejecutado</span> Vitest/V8, CI, Postman y prueba de carga k6.</td></tr>
+        </tbody></table></div>
+      </div>
+      <div class="callout info"><b>Resultado Sprint 2:</b> la arquitectura, los requisitos y las verificaciones funcionales, automatizadas y de rendimiento están conectados por evidencias revisables.</div>
+      <p class="small"><a href="../docs/02-arquitectura-software/enfoque-arquitectonico.md">Enfoque arquitectónico ↗</a> · <a href="../docs/03-dise%C3%B1o-de-software/dise%C3%B1o-interno/principios-de-dise%C3%B1o.md">SOLID ↗</a> · <a href="../docs/03-dise%C3%B1o-de-software/dise%C3%B1o-interno/patrones-de-dise%C3%B1o.md">Patrones ↗</a></p>
     </section>
   </main>
-
-  <footer class="footer">
-    <span>Usa <kbd>←</kbd> <kbd>→</kbd> o los botones para navegar · <kbd>Home</kbd>/<kbd>End</kbd> para inicio/cierre</span>
-    <span>QuillaCoin · Validación local</span>
-  </footer>
-
+  <footer class="shell footer"><span><span class="kbd">←</span> <span class="kbd">→</span> navegar · <span class="kbd">Home</span>/<span class="kbd">End</span> inicio/cierre · Ctrl/Cmd+P imprimir todas las secciones</span><span>QuillaCoin · Sprint 2</span></footer>
   <script>
-    (() => {
-      const slides = Array.from(document.querySelectorAll(".slide"));
-      const counter = document.getElementById("counter");
-      const progress = document.getElementById("progress");
-      let current = 0;
-
-      function show(index) {
-        current = Math.max(0, Math.min(index, slides.length - 1));
-        slides.forEach((slide, i) => {
-          slide.classList.toggle("active", i === current);
-          slide.setAttribute("aria-hidden", String(i !== current));
-        });
-        counter.textContent = `${String(current + 1).padStart(2, "0")} / ${String(slides.length).padStart(2, "0")}`;
-        progress.style.width = `${((current + 1) / slides.length) * 100}%`;
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      }
-
-      document.getElementById("prev").addEventListener("click", () => show(current - 1));
-      document.getElementById("next").addEventListener("click", () => show(current + 1));
-      document.addEventListener("keydown", (event) => {
-        if (event.altKey || event.ctrlKey || event.metaKey) return;
-        if (event.key === "ArrowRight" || event.key === " ") {
-          event.preventDefault();
-          show(current + 1);
-        } else if (event.key === "ArrowLeft") {
-          event.preventDefault();
-          show(current - 1);
-        } else if (event.key === "Home") {
-          show(0);
-        } else if (event.key === "End") {
-          show(slides.length - 1);
-        }
-      });
-
-      show(0);
-    })();
+  (()=>{
+    const slides=[...document.querySelectorAll('.slide')],count=document.querySelector('#count'),progress=document.querySelector('#progress'),dots=document.querySelector('#navdots');let current=0;
+    const labels=['Inicio','Stack','Arquitectura','RF01–08','RF09–15 + API','Datos y caché','Calidad AC','Cobertura + CI','k6','Postman','Cierre'];
+    slides.forEach((slide,index)=>{slide.id ||= `seccion-${index+1}`;const b=document.createElement('button');b.className='navdot';b.type='button';b.title=labels[index]||`Sección ${index+1}`;b.setAttribute('aria-label',`Ir a ${b.title}`);b.addEventListener('click',()=>show(index));dots.append(b)});
+    function show(index){current=Math.max(0,Math.min(index,slides.length-1));slides.forEach((s,i)=>{s.classList.toggle('active',i===current);s.setAttribute('aria-hidden',String(i!==current))});[...dots.children].forEach((b,i)=>b.setAttribute('aria-current',String(i===current)));count.textContent=`${String(current+1).padStart(2,'0')} / ${String(slides.length).padStart(2,'0')}`;progress.style.width=`${((current+1)/slides.length)*100}%`;history.replaceState(null,'',`#${slides[current].id}`);window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
+    document.querySelector('#prev').addEventListener('click',()=>show(current-1));document.querySelector('#next').addEventListener('click',()=>show(current+1));document.querySelector('#theme').addEventListener('click',()=>document.documentElement.classList.toggle('light'));
+    document.addEventListener('keydown',e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,textarea,button,a'))return;if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();show(current+1)}else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();show(current-1)}else if(e.key==='Home')show(0);else if(e.key==='End')show(slides.length-1)});
+    document.querySelectorAll('[data-filter]').forEach(input=>input.addEventListener('input',()=>{const body=document.getElementById(input.dataset.filter);const q=input.value.trim().toLocaleLowerCase('es');body.querySelectorAll('tr').forEach(row=>row.hidden=!row.textContent.toLocaleLowerCase('es').includes(q))}));
+    const initial=location.hash;const start=slides.findIndex(s=>`#${s.id}`===initial);show(start>0?start:0);
+  })();
   </script>
 </body>
 </html>

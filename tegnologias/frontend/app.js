@@ -5,6 +5,14 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000/ap
 const loginView = document.querySelector("#login-view");
 const registerView = document.querySelector("#register-view");
 const accountView = document.querySelector("#account-view");
+const accountWorkspace = document.querySelector("#account-workspace");
+const walletLinkGate = document.querySelector("#wallet-link-gate");
+const walletGateTitle = document.querySelector("#wallet-gate-title");
+const walletGateMessage = document.querySelector("#wallet-gate-message");
+const walletGateAddress = document.querySelector("#wallet-gate-address");
+const walletGateLinkButton = document.querySelector("#wallet-gate-link");
+const walletGateRetryButton = document.querySelector("#wallet-gate-retry");
+const walletGateSwitchButton = document.querySelector("#wallet-gate-switch");
 const loginForm = document.querySelector("#login-form");
 const registerForm = document.querySelector("#register-form");
 const emailInput = document.querySelector("#email");
@@ -43,6 +51,56 @@ let signedInName = "";
 let walletUi = null;
 let notificationTimer;
 
+function handleWalletAccessState({ status, address = "", chainId, linkedChainId }) {
+  const wasRestricted = accountWorkspace.hidden;
+  const requiresWalletLink = ["checking", "unlinked", "wrong-network", "foreign", "error"].includes(status);
+  accountWorkspace.hidden = requiresWalletLink;
+  walletLinkGate.hidden = !requiresWalletLink;
+  notificationToggle.hidden = requiresWalletLink;
+  assistantToggle.hidden = requiresWalletLink;
+  walletGateAddress.textContent = requiresWalletLink ? address : "";
+  walletGateLinkButton.hidden = status !== "unlinked";
+  walletGateRetryButton.hidden = status !== "error";
+  const unsupportedNetwork = status === "unlinked" && ![137, 80002].includes(chainId);
+  const targetChainId = [137, 80002].includes(linkedChainId) ? linkedChainId : 80002;
+  const requiresNetworkSwitch = status === "wrong-network" || unsupportedNetwork;
+  walletGateSwitchButton.hidden = !requiresNetworkSwitch;
+  walletGateSwitchButton.dataset.chainId = String(targetChainId);
+  walletGateSwitchButton.textContent = targetChainId === 137 ? "Cambiar a Polygon PoS" : "Cambiar a Polygon Amoy";
+
+  const messages = {
+    checking: ["Comprobando vinculación", "Estamos verificando que la dirección activa pertenezca a tu cuenta."],
+    unlinked: ["Vincula tu wallet", unsupportedNetwork
+      ? "Detectamos esta dirección, pero está en una red no compatible. Cámbiala a Polygon Amoy para comprobar la vinculación."
+      : "Detectamos esta dirección en tu navegador. Vincúlala a tu cuenta para mostrar tus saldos y habilitar las operaciones."],
+    "wrong-network": ["Cambia la red de tu wallet", `Esta dirección ya está vinculada a tu cuenta en ${targetChainId === 137 ? "Polygon PoS" : "Polygon Amoy"}. Cambia a esa red para continuar.`],
+    foreign: ["Wallet vinculada a otra cuenta", "Esta dirección ya pertenece a otra cuenta. Inicia sesión con la cuenta a la que está vinculada."],
+    error: ["No pudimos comprobar la vinculación", "No fue posible confirmar si esta dirección está vinculada a tu cuenta. Inténtalo de nuevo."],
+  };
+
+  if (requiresWalletLink) {
+    const [title, message] = messages[status];
+    walletGateTitle.textContent = title;
+    walletGateMessage.textContent = message;
+    notificationPanel.hidden = true;
+    notificationToggle.setAttribute("aria-expanded", "false");
+    assistantPanel.hidden = true;
+    assistantToggle.setAttribute("aria-expanded", "false");
+    if (notificationTimer !== undefined) {
+      window.clearInterval(notificationTimer);
+      notificationTimer = undefined;
+    }
+    return;
+  }
+
+  if (!wasRestricted) return;
+  if (tstDemoEnabled) void refreshBalances();
+  void loadNotifications();
+  if (notificationTimer === undefined) {
+    notificationTimer = window.setInterval(() => void loadNotifications(), 30_000);
+  }
+}
+
 demoCard.hidden = !tstDemoEnabled;
 tstBalanceCard.hidden = !tstDemoEnabled;
 refreshBalanceButton.hidden = !tstDemoEnabled;
@@ -79,7 +137,10 @@ function messageForError(error) {
       return "Revisa el formato del correo y que tu contraseña tenga al menos 12 caracteres.";
     }
     if (error.code === "ORIGIN_NOT_ALLOWED") {
-      return "Abre QuillaCoin desde http://localhost:5173 para conectarte a la API local.";
+      if (import.meta.env.DEV) {
+        console.error("QuillaCoin rechazó el origen de la solicitud:", error);
+      }
+      return "No pudimos validar el acceso en este momento. Recarga la página e inténtalo de nuevo.";
     }
     if (error.status === 429) {
       return "Se alcanzó el límite de intentos. Espera unos minutos antes de volver a intentarlo.";
@@ -90,7 +151,10 @@ function messageForError(error) {
   }
 
   if (error instanceof TypeError) {
-    return "No pudimos conectar con la API. Comprueba que el backend esté iniciado y que APP_ORIGIN permita http://localhost:5173.";
+    if (import.meta.env.DEV) {
+      console.error("No se pudo establecer comunicación con el servidor de QuillaCoin:", error.cause ?? error);
+    }
+    return "No pudimos conectar con el servidor en este momento. Si es la primera carga, espera unos segundos e inténtalo de nuevo.";
   }
 
   return "No se pudo completar la solicitud. Inténtalo nuevamente.";
@@ -151,6 +215,11 @@ function showLogin(message = "", tone = "error") {
   signedInName = "";
   pageShell.classList.remove("is-dashboard");
   walletUi?.deactivate();
+  accountWorkspace.hidden = true;
+  walletLinkGate.hidden = true;
+  walletGateAddress.textContent = "";
+  notificationToggle.hidden = false;
+  assistantToggle.hidden = false;
   if (notificationTimer !== undefined) {
     window.clearInterval(notificationTimer);
     notificationTimer = undefined;
@@ -176,6 +245,8 @@ function showRegister() {
   loginView.hidden = true;
   registerView.hidden = false;
   accountView.hidden = true;
+  accountWorkspace.hidden = true;
+  walletLinkGate.hidden = true;
   clearNotice(notice);
   clearNotice(registerNotice);
   registerNameInput.focus();
@@ -191,14 +262,8 @@ function showAccount(email = "", name = "") {
     : email || "Tu sesión está activa";
   clearNotice(notice);
   clearNotice(accountNotice);
-  if (tstDemoEnabled) {
-    refreshBalances();
-  }
+  handleWalletAccessState({ status: "checking" });
   walletUi?.activate();
-  void loadNotifications();
-  if (notificationTimer === undefined) {
-    notificationTimer = window.setInterval(() => void loadNotifications(), 30_000);
-  }
 }
 
 function renderNotifications(items) {
@@ -249,17 +314,20 @@ function renderNotifications(items) {
 }
 
 async function loadNotifications() {
-  if (!accessToken) return;
+  const token = accessToken;
+  if (!token) return;
   try {
     const result = await request("/notifications?limit=30", {
-      headers: { Authorization: `Bearer ${accessToken}` },
+      headers: { Authorization: `Bearer ${token}` },
       credentials: "omit",
     });
+    if (accessToken !== token) return;
     if (!Array.isArray(result?.notifications)) return;
     notificationCount.textContent = String(result.unreadCount ?? 0);
     notificationCount.hidden = !(result.unreadCount > 0);
     renderNotifications(result.notifications);
   } catch (error) {
+    if (accessToken !== token) return;
     if (error instanceof ApiError && error.status === 401) showLogin("Tu sesión expiró. Inicia sesión para continuar.", "info");
   }
 }
@@ -325,7 +393,8 @@ function renderBalanceRows(balances) {
 }
 
 async function refreshBalances() {
-  if (!accessToken) {
+  const token = accessToken;
+  if (!token) {
     return;
   }
 
@@ -341,15 +410,17 @@ async function refreshBalances() {
 
   try {
     const result = await request("/saldos", {
-      headers: { Authorization: `Bearer ${accessToken}` },
+      headers: { Authorization: `Bearer ${token}` },
       credentials: "omit",
     });
+    if (accessToken !== token) return;
     if (!result || !Array.isArray(result.balances)) {
       throw new Error("La API devolvió una lista de saldos inválida.");
     }
     renderBalanceRows(result.balances);
     clearNotice(accountNotice);
   } catch (error) {
+    if (accessToken !== token) return;
     if (error instanceof ApiError && error.status === 401) {
       showLogin("Tu sesión expiró. Inicia sesión para continuar.", "info");
       return;
@@ -406,7 +477,9 @@ walletUi = initializeWalletUi({
   getAccessToken: () => accessToken,
   showSessionExpired: () => showLogin("Tu sesión expiró. Inicia sesión para continuar.", "info"),
   messageForError,
+  onWalletAccessState: handleWalletAccessState,
 });
+
 
 loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();

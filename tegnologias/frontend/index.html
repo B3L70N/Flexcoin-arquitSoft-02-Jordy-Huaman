@@ -63,7 +63,7 @@
           <span class="demo-orbit demo-orbit-two" aria-hidden="true"></span>
         </div>
 
-        <p class="panel-footnote">QuillaCoin · Entorno de desarrollo</p>
+        <p class="panel-footnote">QuillaCoin · Autocustodia en Polygon</p>
       </section>
 
       <section class="content-panel" aria-label="Acceso a tu cuenta">
@@ -261,6 +261,25 @@
               </div>
             </section>
 
+            <section id="wallet-link-gate" class="wallet-link-gate" aria-live="polite" hidden>
+              <span class="balance-eyebrow">VINCULACIÓN DE WALLET</span>
+              <h3 id="wallet-gate-title">Comprueba tu wallet</h3>
+              <p id="wallet-gate-message" class="section-copy"></p>
+              <code id="wallet-gate-address" class="wallet-gate-address"></code>
+              <div class="wallet-gate-actions">
+                <button id="wallet-gate-link" class="primary-button compact-button" type="button" hidden>
+                  Vincular a mi cuenta
+                </button>
+                <button id="wallet-gate-retry" class="secondary-button compact-button" type="button" hidden>
+                  Volver a comprobar
+                </button>
+                <button id="wallet-gate-switch" class="secondary-button compact-button" type="button" hidden>
+                  Cambiar a Polygon Amoy
+                </button>
+              </div>
+            </section>
+
+            <div id="account-workspace" hidden>
             <section class="wallet-connect-card" aria-labelledby="wallet-connect-title">
               <div class="section-heading">
                 <div>
@@ -506,6 +525,7 @@
                 Revisa la normativa y las condiciones de la plataforma antes de operar.
               </p>
             </section>
+            </div>
           <button id="assistant-toggle" class="assistant-toggle" type="button" aria-expanded="false"
             aria-controls="assistant-panel">Asistente QuillaCoin</button>
           <section id="assistant-panel" class="assistant-panel" aria-label="Asistente QuillaCoin" hidden>

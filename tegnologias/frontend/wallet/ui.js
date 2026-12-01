@@ -71,7 +71,7 @@ const apiErrorMessages = {
   TRANSACTION_METADATA_MISMATCH: "El hash ya está guardado con datos distintos.",
   UNSUPPORTED_CHAIN: "Selecciona Polygon Amoy o Polygon PoS.",
   USDC_CONTRACT_NOT_CONFIGURED: "Configura el contrato USDC de prueba de Amoy en frontend y backend.",
-  WALLET_ALREADY_LINKED: "Esta wallet ya está vinculada a otra cuenta.",
+  WALLET_ALREADY_LINKED: "Esta wallet ya está vinculada a otra cuenta. Inicia sesión con la cuenta a la que está vinculada.",
   WALLET_NOT_LINKED: "Vincula esta wallet a tu cuenta antes de guardar envíos.",
 };
 
@@ -111,6 +111,7 @@ export function initializeWalletUi({
   getAccessToken,
   showSessionExpired,
   messageForError,
+  onWalletAccessState,
 }) {
   const elements = {
     accountNotice: getElement("#account-notice"),
@@ -154,6 +155,8 @@ export function initializeWalletUi({
     usdcBalance: getElement("#usdc-balance"),
     usdcBalanceNote: getElement("#usdc-balance-note"),
     walletInfo: getElement("#wallet-info"),
+    walletGateLinkButton: getElement("#wallet-gate-link"),
+    walletGateRetryButton: getElement("#wallet-gate-retry"),
     walletLinkBadge: getElement("#wallet-link-badge"),
   };
 
@@ -162,6 +165,10 @@ export function initializeWalletUi({
   let accountWatcher;
   let balanceTimer;
   let linkedWallets = [];
+  let walletListLoaded = false;
+  let walletCheckFailed = false;
+  let walletCheckSequence = 0;
+  let linkConflict = false;
   let savedAddresses = [];
   let connectedAddress = "";
   let connectedChainId;
@@ -230,6 +237,40 @@ export function initializeWalletUi({
     );
   }
 
+  function linkedWalletForAddress() {
+    return connectedAddress
+      ? linkedWallets.find((wallet) => wallet.address.toLowerCase() === connectedAddress.toLowerCase())
+      : undefined;
+  }
+
+  function walletStateIsCurrent(sequence, address, chainId, token) {
+    return active &&
+      sequence === walletCheckSequence &&
+      token === accessToken() &&
+      address.toLowerCase() === connectedAddress.toLowerCase() &&
+      chainId === connectedChainId &&
+      linkedWalletForCurrentAccount();
+  }
+
+  function notifyWalletAccessState() {
+    if (!onWalletAccessState) return;
+    const status = !connectedAddress
+      ? "none"
+      : linkConflict
+        ? "foreign"
+        : !walletListLoaded
+          ? walletCheckFailed ? "error" : "checking"
+          : linkedWalletForCurrentAccount()
+            ? "linked"
+            : linkedWalletForAddress() ? "wrong-network" : "unlinked";
+    onWalletAccessState({
+      status,
+      address: connectedAddress,
+      chainId: connectedChainId,
+      linkedChainId: linkedWalletForAddress()?.chainId,
+    });
+  }
+
   function updateNetworkLabels() {
     const label = getNetworkLabel(selectedChainId());
     elements.sendNetworkName.textContent = label;
@@ -260,12 +301,15 @@ export function initializeWalletUi({
         : "CONECTADA";
     elements.linkButton.hidden = !connected || isLinked || !chainIsSupported;
     elements.linkButton.disabled = !active;
+    elements.walletGateLinkButton.disabled = !active || !connected || !chainIsSupported || !walletListLoaded || isLinked;
+    elements.walletGateRetryButton.disabled = !active;
     elements.switchNetworkButton.disabled =
       !connected || selectedChainId() === connectedChainId;
     elements.networkSelect.disabled = !active;
     elements.disconnectButton.disabled = !active;
     elements.copyAddressButton.disabled = !connected;
     updateNetworkLabels();
+    notifyWalletAccessState();
 
     if (!connected) {
       elements.networkStatus.textContent = "Conecta una billetera para consultar Polygon.";
@@ -317,6 +361,9 @@ export function initializeWalletUi({
     if (!active) {
       return;
     }
+    if (connectedAddress && !linkedWalletForCurrentAccount()) {
+      return;
+    }
     if (!connectedAddress) {
       setBalance(elements.usdcBalance, { status: "loading" }, "USDC");
       setBalance(elements.polBalance, { status: "loading" }, "POL");
@@ -336,6 +383,11 @@ export function initializeWalletUi({
       return;
     }
 
+    const sequence = walletCheckSequence;
+    const address = connectedAddress;
+    const chainId = connectedChainId;
+    const token = accessToken();
+
     elements.usdcBalance.textContent = "Consultando saldo…";
     elements.polBalance.textContent = "Consultando saldo…";
     elements.usdcBalance.classList.add("is-message");
@@ -344,7 +396,8 @@ export function initializeWalletUi({
     elements.networkStatus.dataset.tone = "";
 
     try {
-      const balances = await readWalletBalances(connectedAddress, connectedChainId);
+      const balances = await readWalletBalances(address, chainId);
+      if (!walletStateIsCurrent(sequence, address, chainId, token)) return;
       setBalance(elements.usdcBalance, balances.usdc, "USDC");
       setBalance(elements.polBalance, balances.pol, "POL");
 
@@ -365,6 +418,7 @@ export function initializeWalletUi({
         : `RPC no disponible en ${getNetworkLabel(connectedChainId)}; los saldos aparecen como desconocidos, no como cero.`;
       elements.networkStatus.dataset.tone = rpcHealthy ? "success" : "error";
     } catch {
+      if (!walletStateIsCurrent(sequence, address, chainId, token)) return;
       setBalance(elements.usdcBalance, { status: "unknown" }, "USDC");
       setBalance(elements.polBalance, { status: "unknown" }, "POL");
       elements.usdcBalanceNote.textContent = "No se pudo consultar el RPC configurado.";
@@ -383,7 +437,7 @@ export function initializeWalletUi({
   }
 
   async function updateReceiveView() {
-    if (!connectedAddress || !isSupportedChain(connectedChainId)) {
+    if (!connectedAddress || !isSupportedChain(connectedChainId) || !linkedWalletForCurrentAccount()) {
       clearQr();
       return;
     }
@@ -416,38 +470,54 @@ export function initializeWalletUi({
     }
   }
 
-  async function loadLinkedWallets() {
+  async function loadLinkedWallets(sequence = walletCheckSequence) {
     if (!accessToken()) {
       linkedWallets = [];
+      walletListLoaded = false;
       updateWalletControls();
-      return;
+      return false;
     }
     try {
       const result = await api("/wallets");
       if (!Array.isArray(result?.wallets)) {
         throw new Error("La API devolvió una lista de wallets inválida.");
       }
+      if (!active || sequence !== walletCheckSequence) return false;
       linkedWallets = result.wallets;
+      walletListLoaded = true;
+      walletCheckFailed = false;
+      linkConflict = false;
       updateWalletControls();
+      return true;
     } catch (error) {
+      if (!active || sequence !== walletCheckSequence) return false;
+      walletListLoaded = false;
+      walletCheckFailed = true;
+      updateWalletControls();
       if (error?.status !== 401) {
         showError(elements.accountNotice, error);
       }
+      return false;
     }
   }
 
   async function loadSavedAddresses() {
-    if (!accessToken()) {
+    if (!accessToken() || (connectedAddress && !linkedWalletForCurrentAccount())) {
       return;
     }
+    const sequence = walletCheckSequence;
+    const token = accessToken();
+    const chainId = selectedChainId();
     try {
-      const result = await api(`/saved-addresses?chainId=${selectedChainId()}`);
+      const result = await api(`/saved-addresses?chainId=${chainId}`);
+      if (sequence !== walletCheckSequence || token !== accessToken() || (connectedAddress && !linkedWalletForCurrentAccount())) return;
       if (!Array.isArray(result?.addresses)) {
         throw new Error("La API devolvió una libreta de direcciones inválida.");
       }
       savedAddresses = result.addresses;
       renderSavedAddresses();
     } catch (error) {
+      if (sequence !== walletCheckSequence || token !== accessToken()) return;
       if (error?.status !== 401) {
         showError(elements.addressNotice, error);
       }
@@ -574,14 +644,19 @@ export function initializeWalletUi({
   }
 
   async function refreshHistory() {
-    if (!active || !accessToken()) {
+    if (!active || !accessToken() || !connectedAddress || !linkedWalletForCurrentAccount()) {
       return;
     }
+    const sequence = walletCheckSequence;
+    const address = connectedAddress;
+    const chainId = connectedChainId;
+    const token = accessToken();
     clearNotice(elements.historyNotice);
     try {
       const result = await api(
-        `/onchain-transactions?chainId=${selectedChainId()}&limit=30`,
+        `/onchain-transactions?chainId=${chainId}&limit=30`,
       );
+      if (!walletStateIsCurrent(sequence, address, chainId, token)) return;
       if (!Array.isArray(result?.transactions)) {
         throw new Error("La API devolvió un historial de transacciones inválido.");
       }
@@ -592,11 +667,13 @@ export function initializeWalletUi({
 
       for (const transaction of pendingTransactions) {
         try {
+          if (!walletStateIsCurrent(sequence, address, chainId, token)) return;
           const receipt = await readTransactionReceipt(
             transaction.chainId,
             transaction.txHash,
           );
           const status = receipt.status === "success" ? "confirmed" : "failed";
+          if (!walletStateIsCurrent(sequence, address, chainId, token)) return;
           await api("/onchain-transactions", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -613,8 +690,9 @@ export function initializeWalletUi({
       }
 
       const refreshed = pendingTransactions.length
-        ? await api(`/onchain-transactions?chainId=${selectedChainId()}&limit=30`)
+        ? await api(`/onchain-transactions?chainId=${chainId}&limit=30`)
         : result;
+      if (!walletStateIsCurrent(sequence, address, chainId, token)) return;
       renderTransactions(refreshed.transactions);
       if (rpcCheckFailed) {
         setNotice(
@@ -624,6 +702,7 @@ export function initializeWalletUi({
         );
       }
     } catch (error) {
+      if (!walletStateIsCurrent(sequence, address, chainId, token)) return;
       if (error?.status !== 401) {
         showError(elements.historyNotice, error);
       }
@@ -696,11 +775,11 @@ export function initializeWalletUi({
       if (account.isConnected && account.address) {
         await handleWalletChange(account);
       } else if (result.accounts?.[0]) {
-        connectedAddress = result.accounts[0];
-        connectedChainId = result.chainId;
-        updateWalletControls();
-        await updateReceiveView();
-        await refreshChainData();
+        await handleWalletChange({
+          isConnected: true,
+          address: result.accounts[0],
+          chainId: result.chainId,
+        });
       }
     } catch (error) {
       const message = error instanceof Error && error.message
@@ -718,6 +797,7 @@ export function initializeWalletUi({
       return;
     }
     elements.linkButton.disabled = true;
+    elements.walletGateLinkButton.disabled = true;
     setNotice(
       elements.accountNotice,
       "Se solicitará una firma de mensaje, no una transacción. Lee el mensaje en tu billetera antes de aprobar.",
@@ -747,14 +827,27 @@ export function initializeWalletUi({
         }),
       });
       setNotice(elements.accountNotice, "Wallet vinculada a tu cuenta.", "success");
-      await loadLinkedWallets();
-      await refreshHistory();
+      const loaded = await loadLinkedWallets(walletCheckSequence);
+      if (loaded && linkedWalletForCurrentAccount()) {
+        linkConflict = false;
+        updateWalletControls();
+        await updateReceiveView();
+        await refreshChainData();
+        await refreshHistory();
+        await loadSavedAddresses();
+      }
     } catch (error) {
+      if (error?.code === "WALLET_ALREADY_LINKED") {
+        linkConflict = true;
+        updateWalletControls();
+        return;
+      }
       if (error?.status !== 401) {
         showError(elements.accountNotice, error);
       }
     } finally {
       elements.linkButton.disabled = false;
+      elements.walletGateLinkButton.disabled = false;
       updateWalletControls();
     }
   }
@@ -787,8 +880,10 @@ export function initializeWalletUi({
       return;
     }
     if (account?.isConnected && account.address) {
+      const accountChanged = connectedAddress.toLowerCase() !== account.address.toLowerCase() || connectedChainId !== account.chainId;
       connectedAddress = account.address;
       connectedChainId = account.chainId;
+      if (accountChanged) linkConflict = false;
       if (isSupportedChain(connectedChainId)) {
         elements.networkSelect.value = String(connectedChainId);
       }
@@ -796,16 +891,43 @@ export function initializeWalletUi({
       connectedAddress = "";
       connectedChainId = undefined;
       linkedWallets = [];
+      walletListLoaded = false;
+      walletCheckFailed = false;
+      linkConflict = false;
     }
+    const sequence = ++walletCheckSequence;
     currentEstimate = undefined;
     elements.submitSendButton.disabled = true;
     updateWalletControls();
+    if (accessToken() && !walletListLoaded) await loadLinkedWallets(sequence);
+    if (!active || sequence !== walletCheckSequence) return;
+    updateWalletControls();
+    if (connectedAddress && !linkedWalletForCurrentAccount()) {
+      clearQr();
+      return;
+    }
     await updateReceiveView();
     await refreshChainData();
     if (accessToken()) {
-      await loadLinkedWallets();
       await refreshHistory();
+      await loadSavedAddresses();
     }
+  }
+
+  async function retryWalletCheck() {
+    if (!active || !connectedAddress) return;
+    walletListLoaded = false;
+    walletCheckFailed = false;
+    linkedWallets = [];
+    linkConflict = false;
+    await handleWalletChange(getConnectedWallet());
+  }
+
+  function switchToPolygon(chainId = 80002) {
+    if (!isSupportedChain(chainId)) return;
+    elements.networkSelect.value = String(chainId);
+    updateNetworkLabels();
+    return handleSwitchNetwork();
   }
 
   function renderEstimate(estimate, chainId) {
@@ -1040,6 +1162,11 @@ export function initializeWalletUi({
   }
 
   elements.linkButton.addEventListener("click", handleLinkWallet);
+  elements.walletGateLinkButton.addEventListener("click", handleLinkWallet);
+  elements.walletGateRetryButton.addEventListener("click", () => void retryWalletCheck());
+  getElement("#wallet-gate-switch").addEventListener("click", (event) =>
+    void switchToPolygon(Number(event.currentTarget.dataset.chainId)),
+  );
   elements.switchNetworkButton.addEventListener("click", handleSwitchNetwork);
   elements.disconnectButton.addEventListener("click", async () => {
     try {
@@ -1121,12 +1248,15 @@ export function initializeWalletUi({
         return;
       }
       active = true;
+      linkedWallets = [];
+      walletListLoaded = false;
+      walletCheckFailed = false;
+      linkConflict = false;
       if (!connectListenerBound) {
         elements.connectButton.addEventListener("click", handleConnect);
         connectListenerBound = true;
       }
       updateNetworkLabels();
-      updateWalletControls();
       accountWatcher = watchConnectedWallet(handleWalletChange);
       void handleWalletChange(getConnectedWallet());
       balanceTimer = window.setInterval(() => {
@@ -1134,10 +1264,10 @@ export function initializeWalletUi({
           void refreshChainData();
         }
       }, 30_000);
-      void loadSavedAddresses();
     },
     deactivate() {
       active = false;
+      walletCheckSequence += 1;
       if (accountWatcher) {
         accountWatcher();
         accountWatcher = undefined;
@@ -1149,6 +1279,9 @@ export function initializeWalletUi({
       connectedAddress = "";
       connectedChainId = undefined;
       linkedWallets = [];
+      walletListLoaded = false;
+      walletCheckFailed = false;
+      linkConflict = false;
       savedAddresses = [];
       currentEstimate = undefined;
       transactionToRecord = undefined;
@@ -1163,5 +1296,8 @@ export function initializeWalletUi({
       setBalance(elements.usdcBalance, { status: "loading" }, "USDC");
       setBalance(elements.polBalance, { status: "loading" }, "POL");
     },
+    linkCurrentWallet: handleLinkWallet,
+    retryWalletCheck,
+    switchToPolygon,
   };
 }
