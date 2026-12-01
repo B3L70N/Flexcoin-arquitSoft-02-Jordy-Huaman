@@ -11,6 +11,7 @@ const walletGateTitle = document.querySelector("#wallet-gate-title");
 const walletGateMessage = document.querySelector("#wallet-gate-message");
 const walletGateAddress = document.querySelector("#wallet-gate-address");
 const walletGateLinkButton = document.querySelector("#wallet-gate-link");
+const walletGateLinkAnotherButton = document.querySelector("#wallet-gate-link-another");
 const walletGateRetryButton = document.querySelector("#wallet-gate-retry");
 const walletGateSwitchButton = document.querySelector("#wallet-gate-switch");
 const loginForm = document.querySelector("#login-form");
@@ -51,7 +52,7 @@ let signedInName = "";
 let walletUi = null;
 let notificationTimer;
 
-function handleWalletAccessState({ status, address = "", chainId, linkedChainId }) {
+function handleWalletAccessState({ status, address = "", chainId, selectedChainId = chainId, linkedChainId }) {
   const wasRestricted = accountWorkspace.hidden;
   const requiresWalletLink = ["checking", "unlinked", "wrong-network", "foreign", "error"].includes(status);
   accountWorkspace.hidden = requiresWalletLink;
@@ -60,6 +61,12 @@ function handleWalletAccessState({ status, address = "", chainId, linkedChainId 
   assistantToggle.hidden = requiresWalletLink;
   walletGateAddress.textContent = requiresWalletLink ? address : "";
   walletGateLinkButton.hidden = status !== "unlinked";
+  walletGateLinkAnotherButton.hidden = status !== "wrong-network" || selectedChainId === linkedChainId;
+  if (status === "wrong-network") {
+    walletGateLinkAnotherButton.textContent = selectedChainId === 137
+      ? "Vincular también en Polygon PoS"
+      : "Vincular también en Polygon Amoy";
+  }
   walletGateRetryButton.hidden = status !== "error";
   const unsupportedNetwork = status === "unlinked" && ![137, 80002].includes(chainId);
   const targetChainId = [137, 80002].includes(linkedChainId) ? linkedChainId : 80002;
@@ -73,7 +80,7 @@ function handleWalletAccessState({ status, address = "", chainId, linkedChainId 
     unlinked: ["Vincula tu wallet", unsupportedNetwork
       ? "Detectamos esta dirección, pero está en una red no compatible. Cámbiala a Polygon Amoy para comprobar la vinculación."
       : "Detectamos esta dirección en tu navegador. Vincúlala a tu cuenta para mostrar tus saldos y habilitar las operaciones."],
-    "wrong-network": ["Cambia la red de tu wallet", `Esta dirección ya está vinculada a tu cuenta en ${targetChainId === 137 ? "Polygon PoS" : "Polygon Amoy"}. Cambia a esa red para continuar.`],
+    "wrong-network": ["Wallet vinculada en otra red", `Esta dirección ya está vinculada a tu cuenta en ${targetChainId === 137 ? "Polygon PoS" : "Polygon Amoy"}. Puedes cambiar a esa red o vincular la misma dirección también en ${selectedChainId === 137 ? "Polygon PoS" : "Polygon Amoy"}.`],
     foreign: ["Wallet vinculada a otra cuenta", "Esta dirección ya pertenece a otra cuenta. Inicia sesión con la cuenta a la que está vinculada."],
     error: ["No pudimos comprobar la vinculación", "No fue posible confirmar si esta dirección está vinculada a tu cuenta. Inténtalo de nuevo."],
   };

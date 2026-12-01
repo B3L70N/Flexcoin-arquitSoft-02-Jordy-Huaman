@@ -155,7 +155,9 @@ export function initializeWalletUi({
     usdcBalance: getElement("#usdc-balance"),
     usdcBalanceNote: getElement("#usdc-balance-note"),
     walletInfo: getElement("#wallet-info"),
+    linkAnotherNetworkButton: getElement("#wallet-link-another-network"),
     walletGateLinkButton: getElement("#wallet-gate-link"),
+    walletGateLinkAnotherButton: getElement("#wallet-gate-link-another"),
     walletGateRetryButton: getElement("#wallet-gate-retry"),
     walletLinkBadge: getElement("#wallet-link-badge"),
   };
@@ -267,6 +269,7 @@ export function initializeWalletUi({
       status,
       address: connectedAddress,
       chainId: connectedChainId,
+      selectedChainId: selectedChainId(),
       linkedChainId: linkedWalletForAddress()?.chainId,
     });
   }
@@ -281,6 +284,9 @@ export function initializeWalletUi({
     const connected = Boolean(connectedAddress);
     const chainIsSupported = isSupportedChain(connectedChainId);
     const isLinked = linkedWalletForCurrentAccount();
+    const selectedChainIsSupported = isSupportedChain(selectedChainId());
+    const selectedNetworkAlreadyLinked = connected && accountHasLinkedWallet(selectedChainId(), connectedAddress);
+    const addressLinkedOnAnotherNetwork = connected && Boolean(linkedWalletForAddress()) && !selectedNetworkAlreadyLinked;
     elements.connectButton.hidden = connected;
     elements.walletInfo.hidden = !connected;
     elements.currentAddress.textContent = connectedAddress || "";
@@ -301,7 +307,13 @@ export function initializeWalletUi({
         : "CONECTADA";
     elements.linkButton.hidden = !connected || isLinked || !chainIsSupported;
     elements.linkButton.disabled = !active;
+    elements.linkAnotherNetworkButton.hidden = !addressLinkedOnAnotherNetwork || !selectedChainIsSupported;
+    elements.linkAnotherNetworkButton.textContent = selectedChainId() === 137
+      ? "Vincular también en Polygon PoS"
+      : "Vincular también en Polygon Amoy";
+    elements.linkAnotherNetworkButton.disabled = !active || !walletListLoaded || selectedNetworkAlreadyLinked;
     elements.walletGateLinkButton.disabled = !active || !connected || !chainIsSupported || !walletListLoaded || isLinked;
+    elements.walletGateLinkAnotherButton.disabled = !active || !connected || !selectedChainIsSupported || !walletListLoaded || selectedNetworkAlreadyLinked;
     elements.walletGateRetryButton.disabled = !active;
     elements.switchNetworkButton.disabled =
       !connected || selectedChainId() === connectedChainId;
@@ -791,13 +803,15 @@ export function initializeWalletUi({
     }
   }
 
-  async function handleLinkWallet() {
-    if (!connectedAddress || !isSupportedChain(connectedChainId)) {
+  async function handleLinkWallet(targetChainId = selectedChainId()) {
+    if (!connectedAddress || !isSupportedChain(connectedChainId) || !isSupportedChain(targetChainId)) {
       setNotice(elements.accountNotice, "Conecta la wallet a Polygon Amoy o Polygon PoS antes de vincularla.");
       return;
     }
     elements.linkButton.disabled = true;
+    elements.linkAnotherNetworkButton.disabled = true;
     elements.walletGateLinkButton.disabled = true;
+    elements.walletGateLinkAnotherButton.disabled = true;
     setNotice(
       elements.accountNotice,
       "Se solicitará una firma de mensaje, no una transacción. Lee el mensaje en tu billetera antes de aprobar.",
@@ -809,7 +823,7 @@ export function initializeWalletUi({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           address: connectedAddress,
-          chainId: connectedChainId,
+          chainId: targetChainId,
         }),
       });
       if (typeof challenge?.message !== "string" || typeof challenge?.challengeId !== "string") {
@@ -847,7 +861,9 @@ export function initializeWalletUi({
       }
     } finally {
       elements.linkButton.disabled = false;
+      elements.linkAnotherNetworkButton.disabled = false;
       elements.walletGateLinkButton.disabled = false;
+      elements.walletGateLinkAnotherButton.disabled = false;
       updateWalletControls();
     }
   }
@@ -1162,7 +1178,9 @@ export function initializeWalletUi({
   }
 
   elements.linkButton.addEventListener("click", handleLinkWallet);
+  elements.linkAnotherNetworkButton.addEventListener("click", () => handleLinkWallet(selectedChainId()));
   elements.walletGateLinkButton.addEventListener("click", handleLinkWallet);
+  elements.walletGateLinkAnotherButton.addEventListener("click", () => handleLinkWallet(selectedChainId()));
   elements.walletGateRetryButton.addEventListener("click", () => void retryWalletCheck());
   getElement("#wallet-gate-switch").addEventListener("click", (event) =>
     void switchToPolygon(Number(event.currentTarget.dataset.chainId)),

@@ -251,6 +251,16 @@
               </div>
             </header>
 
+            <div class="account-network-selector">
+              <label class="network-picker" for="network-select">
+                <span>Red</span>
+                <select id="network-select" name="network">
+                  <option value="80002">Polygon Amoy (testnet)</option>
+                  <option value="137">Polygon PoS (mainnet)</option>
+                </select>
+              </label>
+            </div>
+
             <section id="notification-panel" class="notification-panel" aria-label="Centro de notificaciones" hidden>
               <div class="section-heading">
                 <h3>Notificaciones</h3>
@@ -276,6 +286,9 @@
                 <button id="wallet-gate-switch" class="secondary-button compact-button" type="button" hidden>
                   Cambiar a Polygon Amoy
                 </button>
+                <button id="wallet-gate-link-another" class="secondary-button compact-button" type="button" hidden>
+                  Vincular también en Polygon PoS
+                </button>
               </div>
             </section>
 
@@ -295,13 +308,6 @@
                 <button class="primary-button compact-button" id="connect-wallet-button" type="button">
                   Conectar wallet
                 </button>
-                <label class="network-picker" for="network-select">
-                  <span>Red</span>
-                  <select id="network-select" name="network">
-                    <option value="80002">Polygon Amoy (testnet)</option>
-                    <option value="137">Polygon PoS (mainnet)</option>
-                  </select>
-                </label>
                 <button class="secondary-button compact-button" id="switch-network-button" type="button" disabled>
                   Cambiar red
                 </button>
@@ -313,6 +319,9 @@
                   <button class="text-button" id="copy-wallet-address" type="button">Copiar</button>
                   <button class="secondary-button compact-button" id="link-wallet-button" type="button">
                     Vincular a mi cuenta
+                  </button>
+                  <button class="secondary-button compact-button" id="wallet-link-another-network" type="button" hidden>
+                    Vincular también en Polygon PoS
                   </button>
                   <button class="text-button" id="disconnect-wallet-button" type="button">Desconectar</button>
                 </div>

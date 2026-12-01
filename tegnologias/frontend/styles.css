@@ -896,6 +896,12 @@ input:focus-visible {
   margin-bottom: 20px;
 }
 
+.account-network-selector {
+  display: flex;
+  justify-content: flex-end;
+  margin: -6px 0 16px;
+}
+
 .account-header .form-heading,
 .section-heading h3 {
   margin: 0;
@@ -1543,6 +1549,10 @@ input:focus-visible {
 
   .account-header {
     gap: 8px;
+  }
+
+  .account-network-selector {
+    justify-content: stretch;
   }
 
   .account-header-actions {
