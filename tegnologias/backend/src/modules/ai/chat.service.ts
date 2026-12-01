@@ -11,16 +11,12 @@ const approvedContext = Object.freeze({
   help: "El asistente no consulta datos personales ni de cuenta, y nunca firma o ejecuta transacciones.",
 });
 
-const allowedTopic = /quillacoin|polygon|wallet|billetera|usdc|saldo|enviar|env[ií]o|recibir|historial|transacci[oó]n|direcci[oó]n|p2p|ayuda|asistente|red|gas|cripto/i;
 const sensitiveInput = /[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\bBearer\s+\S+|\beyJ[A-Za-z0-9_-]{20,}\b|0x[a-fA-F0-9]{40,}|seed phrase|frase semilla|clave privada|private key|contrase(?:ñ|n)a/i;
 
 export async function answerUserMessage(message: string) {
   const requestId = randomUUID();
   if (sensitiveInput.test(message)) {
     return { requestId, respuesta: "No compartas correos, contraseñas, tokens, frases semilla ni claves privadas. No envié tu mensaje al proveedor." };
-  }
-  if (!allowedTopic.test(message)) {
-    return { requestId, respuesta: "Puedo ayudar con el uso de QuillaCoin, Polygon y los servicios P2P externos." };
   }
   try {
     const result = await aiAdapter.answer({ question: message, approvedContext });
