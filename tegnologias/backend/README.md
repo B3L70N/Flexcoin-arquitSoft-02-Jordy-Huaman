@@ -62,7 +62,9 @@ El contrato de Polygon mainnet es fijo: `0x3c499c542cEF5E3811e1192ce70d8cC03d5c3
 
 ## Notificaciones y asistente
 
-La migración `004_notifications_and_ai.sql` agrega leases y reintentos al outbox, además de `user_notifications` y `ai_risk_assessments`. Los cambios de estado de transacciones on-chain escriben el evento del outbox en la misma transacción de base de datos. El worker separado publica notificaciones internas y procesa eventos `TRANSFER_COMPLETED` con señales minimizadas. Las sugerencias de riesgo no son decisiones ni verificaciones de fraude. Inicia el worker en otro proceso:
+La migración `004_notifications_and_ai.sql` agrega leases y reintentos al outbox, además de `user_notifications` y `ai_risk_assessments`. La migración `005_recipient_onchain_history.sql` permite que el mismo hash tenga un registro por usuario, para conservar el movimiento de salida y el entrante. Si `toAddress` pertenece a otra wallet vinculada en la misma red, el registro del envío, el historial recibido y sus eventos Outbox se escriben atómicamente. El worker publica notificaciones internas y procesa eventos `TRANSFER_COMPLETED` con señales minimizadas. Las sugerencias de riesgo no son decisiones ni verificaciones de fraude.
+
+El proceso web ejecuta el worker Outbox cada cinco segundos por defecto. Configura `ENABLE_INLINE_OUTBOX_WORKER=false` para desactivarlo, por ejemplo si se ejecuta un worker dedicado. También puedes iniciar el proceso separado:
 
 ```powershell
 npm run start:worker

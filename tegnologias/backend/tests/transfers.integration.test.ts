@@ -29,6 +29,9 @@ const suite = describe.skipIf(!enabled)("PostgreSQL integration", () => {
   const mainnetWallet = privateKeyToAccount(
     "0x0000000000000000000000000000000000000000000000000000000000000005",
   );
+  const recipientWallet = privateKeyToAccount(
+    "0x0000000000000000000000000000000000000000000000000000000000000006",
+  );
   let polygonMainnetUsdcAddress: string;
 
   beforeAll(async () => {
@@ -49,11 +52,12 @@ const suite = describe.skipIf(!enabled)("PostgreSQL integration", () => {
          '001_initial_schema.sql',
          '002_external_wallets.sql',
          '003_user_display_name.sql',
-         '004_notifications_and_ai.sql'
+         '004_notifications_and_ai.sql',
+         '005_recipient_onchain_history.sql'
        )`,
     );
 
-    if (migration.rowCount !== 4) {
+    if (migration.rowCount !== 5) {
       throw new Error("Run npm run migrate before the database integration tests");
     }
 
@@ -416,13 +420,26 @@ const suite = describe.skipIf(!enabled)("PostgreSQL integration", () => {
 
   it("registers USDC transaction hashes idempotently and keeps terminal states", async () => {
     const token = accessToken(firstUserId);
+    const recipientToken = accessToken(secondUserId);
+    const recipientChallenge = await request(app)
+      .post("/api/v1/wallets/nonce")
+      .set("Authorization", `Bearer ${recipientToken}`)
+      .send({ address: recipientWallet.address, chainId: 137 })
+      .expect(201);
+    const recipientSignature = await recipientWallet.signMessage({ message: recipientChallenge.body.message });
+    await request(app)
+      .post("/api/v1/wallets/verify")
+      .set("Authorization", `Bearer ${recipientToken}`)
+      .send({ challengeId: recipientChallenge.body.challengeId, signature: recipientSignature })
+      .expect(201);
+
     const transaction = {
       chainId: 137,
       txHash: `0x${"a".repeat(64)}`,
       direction: "send",
       tokenContract: polygonMainnetUsdcAddress,
       fromAddress: mainnetWallet.address,
-      toAddress: secondWallet.address,
+      toAddress: recipientWallet.address,
       amountBaseUnits: "5000000",
       decimals: 6,
       status: "pending",
@@ -499,11 +516,19 @@ const suite = describe.skipIf(!enabled)("PostgreSQL integration", () => {
 
     await request(app)
       .get("/api/v1/onchain-transactions?chainId=137")
-      .set("Authorization", `Bearer ${accessToken(secondUserId)}`)
+      .set("Authorization", `Bearer ${recipientToken}`)
       .expect(200)
       .expect(({ body }) => {
-        expect(body.transactions).toHaveLength(0);
+        expect(body.transactions).toHaveLength(1);
+        expect(body.transactions[0].direction).toBe("receive");
+        expect(body.transactions[0].amountBaseUnits).toBe("5000000");
       });
+
+    const recipientTransaction = await pool.query<{ id: string }>(
+      "SELECT id FROM onchain_transactions WHERE user_id = $1 AND chain_id = 137 AND tx_hash = $2",
+      [secondUserId, transaction.txHash],
+    );
+    expect(recipientTransaction.rows[0]?.id).toBeTruthy();
 
     const { runOutboxBatch } = await import("../src/modules/outbox/outbox.worker.js");
     while (await runOutboxBatch() > 0) {
@@ -523,6 +548,22 @@ const suite = describe.skipIf(!enabled)("PostgreSQL integration", () => {
       (item: { data?: { transactionId?: string } }) => item.data?.transactionId === created.body.transaction.id,
     );
     expect(statusNotifications).toHaveLength(2);
+    const incomingNotifications = await request(app)
+      .get("/api/v1/notifications?limit=30")
+      .set("Authorization", `Bearer ${recipientToken}`)
+      .expect(200);
+    const incoming = incomingNotifications.body.notifications.filter(
+      (item: { data?: { transactionId?: string; direction?: string }; details?: { txHash?: string } }) =>
+        item.data?.transactionId === recipientTransaction.rows[0]?.id && item.details?.txHash === transaction.txHash,
+    );
+    expect(incoming).toHaveLength(2);
+    expect(incoming[0].body).toContain("5 USDC");
+    expect(incoming[0].details).toMatchObject({
+      direction: "receive",
+      amountBaseUnits: "5000000",
+      chainId: 137,
+      txHash: transaction.txHash,
+    });
     const unread = statusNotifications.find((item: { readAt: string | null }) => item.readAt === null);
     await request(app)
       .patch(`/api/v1/notifications/${unread.id}/read`)

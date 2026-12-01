@@ -38,6 +38,7 @@ const envSchema = z.object({
   OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().min(500).max(60000).default(5000),
   OUTBOX_BATCH_SIZE: z.coerce.number().int().min(1).max(100).default(10),
   OUTBOX_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(30).default(8),
+  ENABLE_INLINE_OUTBOX_WORKER: z.enum(["true", "false"]).default("true").transform((value) => value === "true"),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
@@ -76,4 +77,5 @@ export const config = {
   outboxPollIntervalMs: parsedEnv.data.OUTBOX_POLL_INTERVAL_MS,
   outboxBatchSize: parsedEnv.data.OUTBOX_BATCH_SIZE,
   outboxMaxAttempts: parsedEnv.data.OUTBOX_MAX_ATTEMPTS,
+  enableInlineOutboxWorker: parsedEnv.data.ENABLE_INLINE_OUTBOX_WORKER,
 };

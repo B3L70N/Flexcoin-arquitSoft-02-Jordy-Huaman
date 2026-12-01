@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { PoolClient } from "pg";
 import { getAddress, isAddress, type Address, type Hash } from "viem";
 import { pool } from "../../db/pool.js";
 import { HttpError } from "../../shared/http-error.js";
@@ -68,6 +69,30 @@ function toResponse(row: OnchainTransactionRow) {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+async function enqueueStatusEvent(
+  client: PoolClient,
+  userId: string,
+  row: OnchainTransactionRow,
+  direction: "SEND" | "RECEIVE",
+): Promise<void> {
+  await client.query(
+    `INSERT INTO outbox_events (id, event_type, aggregate_id, payload)
+     VALUES ($1, 'ONCHAIN_TRANSACTION_STATUS_CHANGED', $2, $3)`,
+    [randomUUID(), row.id, {
+      userId,
+      transactionId: row.id,
+      chainId: Number(row.chain_id),
+      txHash: row.tx_hash,
+      status: row.status,
+      direction,
+      fromAddress: row.from_address,
+      toAddress: row.to_address,
+      amountBaseUnits: row.amount_base_units,
+      decimals: row.decimals,
+    }],
+  );
 }
 
 function normalizeInput(input: OnchainTransactionInput) {
@@ -144,7 +169,7 @@ export async function registerOnchainTransaction(
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
                CASE WHEN $11 = 'PENDING' THEN NOW() ELSE NULL END,
                CASE WHEN $11 = 'CONFIRMED' THEN NOW() ELSE NULL END)
-       ON CONFLICT (chain_id, tx_hash) DO NOTHING
+       ON CONFLICT (user_id, chain_id, tx_hash) DO NOTHING
        RETURNING id, chain_id::text, tx_hash, direction, token_contract, from_address,
                  to_address, amount_base_units::text, decimals, status, block_number::text,
                  confirmations, submitted_at, confirmed_at, created_at, updated_at`,
@@ -162,9 +187,9 @@ export async function registerOnchainTransaction(
                 to_address, amount_base_units::text, decimals, status, block_number::text,
                 confirmations, submitted_at, confirmed_at, created_at, updated_at
          FROM onchain_transactions
-         WHERE chain_id = $1 AND tx_hash = $2
+         WHERE user_id = $3 AND chain_id = $1 AND tx_hash = $2
          FOR UPDATE`,
-        [normalized.chainId, normalized.txHash],
+        [normalized.chainId, normalized.txHash, userId],
       );
       const existing = existingResult.rows[0];
       if (!existing || existing.user_id !== userId) {
@@ -198,17 +223,77 @@ export async function registerOnchainTransaction(
     }
 
     if (statusChanged) {
-      await client.query(
-        `INSERT INTO outbox_events (id, event_type, aggregate_id, payload)
-         VALUES ($1, 'ONCHAIN_TRANSACTION_STATUS_CHANGED', $2, $3)`,
-        [randomUUID(), transaction.id, {
-          userId,
-          transactionId: transaction.id,
-          chainId: normalized.chainId,
-          txHash: normalized.txHash,
-          status: transaction.status,
-        }],
+      await enqueueStatusEvent(client, userId, transaction, transaction.direction);
+    }
+
+    if (normalized.direction === "SEND") {
+      const recipientWallet = await client.query<{ user_id: string }>(
+        `SELECT user_id FROM user_wallets
+         WHERE chain_id = $1 AND address = $2 AND user_id <> $3
+         LIMIT 1`,
+        [normalized.chainId, normalized.toAddress, userId],
       );
+      const recipientUserId = recipientWallet.rows[0]?.user_id;
+      if (recipientUserId) {
+        const existingRecipient = await client.query<OnchainTransactionRow>(
+          `SELECT id, chain_id::text, tx_hash, direction, token_contract, from_address,
+                  to_address, amount_base_units::text, decimals, status, block_number::text,
+                  confirmations, submitted_at, confirmed_at, created_at, updated_at
+           FROM onchain_transactions
+           WHERE user_id = $1 AND chain_id = $2 AND tx_hash = $3
+           FOR UPDATE`,
+          [recipientUserId, normalized.chainId, normalized.txHash],
+        );
+        let incoming = existingRecipient.rows[0];
+        let incomingChanged = false;
+        if (!incoming) {
+          const received = await client.query<OnchainTransactionRow>(
+            `INSERT INTO onchain_transactions
+               (id, user_id, chain_id, tx_hash, direction, token_contract, from_address,
+                to_address, amount_base_units, decimals, status, submitted_at, confirmed_at)
+             VALUES ($1, $2, $3, $4, 'RECEIVE', $5, $6, $7, $8, $9, $10,
+                     CASE WHEN $10 = 'PENDING' THEN NOW() ELSE NULL END,
+                     CASE WHEN $10 = 'CONFIRMED' THEN NOW() ELSE NULL END)
+             RETURNING id, chain_id::text, tx_hash, direction, token_contract, from_address,
+                       to_address, amount_base_units::text, decimals, status, block_number::text,
+                       confirmations, submitted_at, confirmed_at, created_at, updated_at`,
+            [randomUUID(), recipientUserId, normalized.chainId, normalized.txHash,
+              normalized.tokenContract, normalized.fromAddress, normalized.toAddress,
+              normalized.amountBaseUnits, normalized.decimals, normalized.status],
+          );
+          incoming = received.rows[0];
+          incomingChanged = true;
+        } else {
+          const metadataMatches = incoming.direction === "RECEIVE" &&
+            incoming.token_contract.toLowerCase() === normalized.tokenContract.toLowerCase() &&
+            incoming.from_address.toLowerCase() === normalized.fromAddress.toLowerCase() &&
+            incoming.to_address.toLowerCase() === normalized.toAddress.toLowerCase() &&
+            incoming.amount_base_units === normalized.amountBaseUnits &&
+            incoming.decimals === normalized.decimals;
+          if (!metadataMatches) {
+            throw new HttpError(409, "TRANSACTION_METADATA_MISMATCH", "El hash ya está registrado con otros datos");
+          }
+          const nextStatus = incoming.status === "PENDING" ? normalized.status : incoming.status;
+          incomingChanged = incoming.status !== nextStatus;
+          if (incomingChanged) {
+            const updatedIncoming = await client.query<OnchainTransactionRow>(
+              `UPDATE onchain_transactions
+               SET status = $2,
+                   confirmed_at = CASE WHEN status = 'PENDING' AND $2 = 'CONFIRMED' THEN NOW() ELSE confirmed_at END,
+                   updated_at = NOW()
+               WHERE id = $1
+               RETURNING id, chain_id::text, tx_hash, direction, token_contract, from_address,
+                         to_address, amount_base_units::text, decimals, status, block_number::text,
+                         confirmations, submitted_at, confirmed_at, created_at, updated_at`,
+              [incoming.id, nextStatus],
+            );
+            incoming = updatedIncoming.rows[0];
+          }
+        }
+        if (incoming && incomingChanged) {
+          await enqueueStatusEvent(client, recipientUserId, incoming, "RECEIVE");
+        }
+      }
     }
     await client.query("COMMIT");
     return { transaction: toResponse(transaction), created };

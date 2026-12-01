@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="night">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,6 +9,12 @@
       content="Accede a QuillaCoin para conectar tu wallet y consultar USDC y POL en Polygon."
     />
     <title>Acceso | QuillaCoin</title>
+    <script>
+      try {
+        const savedTheme = localStorage.getItem("quillacoin-theme");
+        if (savedTheme === "night" || savedTheme === "light") document.documentElement.dataset.theme = savedTheme;
+      } catch { /* El tema nocturno es el valor seguro por defecto. */ }
+    </script>
     <link rel="stylesheet" href="/styles.css" />
     <script type="module" src="/app.js"></script>
   </head>
@@ -247,6 +253,8 @@
                   aria-expanded="false" aria-controls="notification-panel">
                   Notificaciones <span id="notification-count" class="notification-count" hidden>0</span>
                 </button>
+                <button class="secondary-button compact-button theme-toggle" id="theme-toggle" type="button"
+                  aria-pressed="true" aria-label="Cambiar a modo claro">Modo Claro</button>
                 <button class="logout-button" id="logout-button" type="button">Cerrar sesión</button>
               </div>
             </header>
@@ -270,6 +278,15 @@
                 <p class="muted-copy">No hay notificaciones.</p>
               </div>
             </section>
+
+            <dialog id="notification-detail-dialog" class="notification-detail-dialog" aria-labelledby="notification-detail-title">
+              <div class="notification-detail-header">
+                <div><span class="balance-eyebrow">DETALLE DE NOTIFICACIÓN</span><h3 id="notification-detail-title"></h3></div>
+                <button id="notification-detail-close" class="text-button" type="button" aria-label="Cerrar detalle">Cerrar ×</button>
+              </div>
+              <p id="notification-detail-description" class="section-copy"></p>
+              <dl id="notification-detail-fields" class="notification-detail-fields"></dl>
+            </dialog>
 
             <section id="wallet-link-gate" class="wallet-link-gate" aria-live="polite" hidden>
               <span class="balance-eyebrow">VINCULACIÓN DE WALLET</span>

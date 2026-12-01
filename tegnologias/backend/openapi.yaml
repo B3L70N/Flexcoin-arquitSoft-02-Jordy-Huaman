@@ -193,6 +193,35 @@ components:
     WalletChallenge: {type: object, properties: {challengeId: {type: string, format: uuid}, message: {type: string}, expiresAt: {type: string, format: date-time}}}
     SavedAddress: {type: object, properties: {id: {type: string, format: uuid}, label: {type: string}, address: {$ref: '#/components/schemas/Address'}, chainId: {type: integer}, createdAt: {type: string, format: date-time}}}
     OnchainTransaction: {type: object, properties: {id: {type: string, format: uuid}, chainId: {type: integer}, txHash: {type: string}, direction: {type: string, enum: [send, receive]}, tokenContract: {$ref: '#/components/schemas/Address'}, fromAddress: {$ref: '#/components/schemas/Address'}, toAddress: {$ref: '#/components/schemas/Address'}, amountBaseUnits: {type: string}, decimals: {type: integer}, status: {type: string, enum: [pending, confirmed, failed]}, createdAt: {type: string, format: date-time}}}
-    NotificationsResult: {type: object, properties: {notifications: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, type: {type: string, enum: [TRANSACTION_STATUS, RISK_ADVISORY]}, title: {type: string}, body: {type: string}, data: {type: object}, createdAt: {type: string, format: date-time}, readAt: {type: string, format: date-time, nullable: true}}}}, unreadCount: {type: integer}}}
+    NotificationsResult:
+      type: object
+      properties:
+        notifications:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: string, format: uuid}
+              type: {type: string, enum: [TRANSACTION_STATUS, RISK_ADVISORY]}
+              title: {type: string}
+              body: {type: string}
+              data: {type: object}
+              createdAt: {type: string, format: date-time}
+              readAt: {type: string, format: date-time, nullable: true}
+              details:
+                nullable: true
+                type: object
+                properties:
+                  chainId: {type: integer, enum: [137, 80002]}
+                  txHash: {type: string}
+                  direction: {type: string, enum: [send, receive]}
+                  tokenContract: {$ref: '#/components/schemas/Address'}
+                  fromAddress: {$ref: '#/components/schemas/Address'}
+                  toAddress: {$ref: '#/components/schemas/Address'}
+                  amountBaseUnits: {type: string, pattern: '^[0-9]+$'}
+                  decimals: {type: integer}
+                  status: {type: string, enum: [pending, confirmed, failed]}
+                  transactionCreatedAt: {type: string, format: date-time}
+        unreadCount: {type: integer}
     AssistantResult: {type: object, properties: {requestId: {type: string, format: uuid}, respuesta: {type: string}}}
     ApiError: {type: object, properties: {error: {type: object, properties: {code: {type: string}, message: {type: string}}}}}

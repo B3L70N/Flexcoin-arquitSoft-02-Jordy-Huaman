@@ -45,12 +45,35 @@ const assistantForm = document.querySelector("#assistant-form");
 const assistantInput = document.querySelector("#assistant-input");
 const assistantMessages = document.querySelector("#assistant-messages");
 const assistantNotice = document.querySelector("#assistant-notice");
+const themeToggle = document.querySelector("#theme-toggle");
+const notificationDetailDialog = document.querySelector("#notification-detail-dialog");
+const notificationDetailTitle = document.querySelector("#notification-detail-title");
+const notificationDetailDescription = document.querySelector("#notification-detail-description");
+const notificationDetailFields = document.querySelector("#notification-detail-fields");
 
 let accessToken = null;
 let signedInEmail = "";
 let signedInName = "";
 let walletUi = null;
 let notificationTimer;
+
+function applyTheme(theme, persist = false) {
+  const selectedTheme = theme === "light" ? "light" : "night";
+  document.documentElement.dataset.theme = selectedTheme;
+  const isNight = selectedTheme === "night";
+  themeToggle.textContent = isNight ? "Modo Claro" : "Modo Noche (Quilla)";
+  themeToggle.setAttribute("aria-label", isNight ? "Cambiar a modo claro" : "Cambiar a modo noche de Quilla");
+  themeToggle.setAttribute("aria-pressed", String(isNight));
+  document.querySelector('meta[name="theme-color"]').content = isNight ? "#080c18" : "#f4f6fb";
+  if (persist) {
+    try { localStorage.setItem("quillacoin-theme", selectedTheme); } catch { /* El tema sigue activo hasta recargar. */ }
+  }
+}
+
+applyTheme(document.documentElement.dataset.theme);
+themeToggle.addEventListener("click", () => {
+  applyTheme(document.documentElement.dataset.theme === "night" ? "light" : "night", true);
+});
 
 function handleWalletAccessState({ status, address = "", chainId, selectedChainId = chainId, linkedChainId }) {
   const wasRestricted = accountWorkspace.hidden;
@@ -273,12 +296,98 @@ function showAccount(email = "", name = "") {
   walletUi?.activate();
 }
 
+function formatNotificationAmount(units, decimals) {
+  if (typeof units !== "string" || !/^\d+$/.test(units) || !Number.isInteger(Number(decimals))) return "";
+  const precision = Number(decimals);
+  if (precision < 0 || precision > 36) return "";
+  const value = BigInt(units);
+  if (precision === 0) return value.toString();
+  const scale = 10n ** BigInt(precision);
+  const whole = value / scale;
+  const fraction = (value % scale).toString().padStart(precision, "0").replace(/0+$/, "");
+  return fraction ? `${whole}.${fraction}` : whole.toString();
+}
+
+function addNotificationDetailField(label, value) {
+  if (!value) return;
+  const term = document.createElement("dt");
+  term.textContent = label;
+  const description = document.createElement("dd");
+  if (value instanceof Node) description.append(value);
+  else description.textContent = String(value);
+  notificationDetailFields.append(term, description);
+}
+
+async function openNotificationDetail(item) {
+  const token = accessToken;
+  if (!item.readAt && token) {
+    try {
+      await request(`/notifications/${encodeURIComponent(item.id)}/read`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}` },
+        credentials: "omit",
+      });
+      item = { ...item, readAt: new Date().toISOString() };
+      await loadNotifications();
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        showLogin("Tu sesión expiró. Inicia sesión para continuar.", "info");
+        return;
+      }
+    }
+  }
+
+  const details = item.details ?? item.data ?? {};
+  notificationDetailTitle.textContent = item.title;
+  notificationDetailDescription.textContent = item.body;
+  notificationDetailFields.replaceChildren();
+  if (details.chainId) {
+    addNotificationDetailField("Red", Number(details.chainId) === 137 ? "Polygon PoS" : "Polygon Amoy");
+  }
+  const amount = formatNotificationAmount(details.amountBaseUnits, details.decimals);
+  if (amount) addNotificationDetailField("Monto", `${amount} USDC`);
+  if (details.direction) addNotificationDetailField("Tipo", details.direction === "receive" || details.direction === "RECEIVE" ? "Recibido" : "Enviado");
+  if (details.status) addNotificationDetailField("Estado observado", {
+    pending: "Pendiente",
+    confirmed: "Confirmado",
+    failed: "Fallido",
+  }[String(details.status).toLowerCase()] ?? details.status);
+  if (details.fromAddress) addNotificationDetailField("Dirección origen", details.fromAddress);
+  if (details.toAddress) addNotificationDetailField("Dirección destino", details.toAddress);
+  if (details.txHash) {
+    const explorer = document.createElement("a");
+    explorer.href = `${Number(details.chainId) === 137 ? "https://polygonscan.com/tx/" : "https://amoy.polygonscan.com/tx/"}${encodeURIComponent(details.txHash)}`;
+    explorer.target = "_blank";
+    explorer.rel = "noopener noreferrer";
+    explorer.textContent = details.txHash;
+    addNotificationDetailField("Hash de transacción", explorer);
+  }
+  if (details.transactionCreatedAt) {
+    const transactionTimestamp = new Date(details.transactionCreatedAt);
+    if (!Number.isNaN(transactionTimestamp.valueOf())) {
+      addNotificationDetailField("Fecha y hora del movimiento", new Intl.DateTimeFormat("es-PE", {
+        dateStyle: "full", timeStyle: "medium", timeZoneName: "short",
+      }).format(transactionTimestamp));
+    }
+  }
+  const timestamp = new Date(item.createdAt);
+  if (!Number.isNaN(timestamp.valueOf())) {
+    addNotificationDetailField("Fecha y hora", new Intl.DateTimeFormat("es-PE", {
+      dateStyle: "full", timeStyle: "medium", timeZoneName: "short",
+    }).format(timestamp));
+  }
+  if (item.type === "RISK_ADVISORY" || item.data?.nonBinding === true) {
+    addNotificationDetailField("Alcance", "Evaluación informativa no vinculante");
+  }
+  notificationDetailDialog.showModal();
+}
+
 function renderNotifications(items) {
   notificationsList.replaceChildren();
   if (!items.length) {
     const empty = document.createElement("p");
     empty.className = "muted-copy";
-    empty.textContent = "No hay notificaciones nuevas.";
+    empty.textContent = "No hay notificaciones recientes.";
     notificationsList.append(empty);
     return;
   }
@@ -286,36 +395,25 @@ function renderNotifications(items) {
     const card = document.createElement("article");
     card.className = "notification-item";
     if (!item.readAt) card.classList.add("is-unread");
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "notification-open";
+    open.addEventListener("click", () => void openNotificationDetail(item));
     const title = document.createElement("strong");
     title.textContent = item.title;
     const body = document.createElement("p");
     body.textContent = item.body;
-    card.append(title, body);
+    const state = document.createElement("span");
+    state.className = "notification-state";
+    state.textContent = item.readAt ? "Leída" : "Nueva";
+    open.append(title, body, state);
     if (item.type === "RISK_ADVISORY" || item.data?.nonBinding === true) {
       const label = document.createElement("span");
       label.className = "nonbinding-label";
       label.textContent = "Sugerencia automática no vinculante";
-      card.append(label);
+      open.append(label);
     }
-    if (!item.readAt) {
-      const markRead = document.createElement("button");
-      markRead.type = "button";
-      markRead.className = "text-button";
-      markRead.textContent = "Marcar como leída";
-      markRead.addEventListener("click", async () => {
-        try {
-          await request(`/notifications/${encodeURIComponent(item.id)}/read`, {
-            method: "PATCH",
-            headers: { Authorization: `Bearer ${accessToken}` },
-            credentials: "omit",
-          });
-          await loadNotifications();
-        } catch (error) {
-          if (error instanceof ApiError && error.status === 401) showLogin("Tu sesión expiró. Inicia sesión para continuar.", "info");
-        }
-      });
-      card.append(markRead);
-    }
+    card.append(open);
     notificationsList.append(card);
   }
 }
@@ -576,6 +674,10 @@ notificationToggle.addEventListener("click", () => {
   if (!notificationPanel.hidden) void loadNotifications();
 });
 document.querySelector("#refresh-notifications").addEventListener("click", loadNotifications);
+document.querySelector("#notification-detail-close").addEventListener("click", () => notificationDetailDialog.close());
+notificationDetailDialog.addEventListener("click", (event) => {
+  if (event.target === notificationDetailDialog) notificationDetailDialog.close();
+});
 assistantToggle.addEventListener("click", () => {
   assistantPanel.hidden = !assistantPanel.hidden;
   assistantToggle.setAttribute("aria-expanded", String(!assistantPanel.hidden));

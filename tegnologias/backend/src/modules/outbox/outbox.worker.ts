@@ -13,6 +13,18 @@ interface OutboxEvent {
 
 const analyzerVersion = "risk-v1";
 
+function formatTokenAmount(value: unknown, decimalsValue: unknown): string {
+  if (typeof value !== "string" || !/^\d+$/.test(value) || !Number.isInteger(Number(decimalsValue))) return "un monto de";
+  const decimals = Number(decimalsValue);
+  if (decimals < 0 || decimals > 36) return "un monto de";
+  const units = BigInt(value);
+  if (decimals === 0) return units.toString();
+  const scale = 10n ** BigInt(decimals);
+  const whole = units / scale;
+  const fraction = (units % scale).toString().padStart(decimals, "0").replace(/0+$/, "");
+  return fraction ? `${whole}.${fraction}` : whole.toString();
+}
+
 async function claimEvents(): Promise<OutboxEvent[]> {
   const client = await pool.connect();
   try {
@@ -84,13 +96,36 @@ async function persistEventNotifications(event: OutboxEvent): Promise<void> {
       const transactionId = typeof event.payload.transactionId === "string" ? event.payload.transactionId : undefined;
       if (owner && transactionId) {
         const statusLabel = status === "CONFIRMED" ? "confirmado" : status === "FAILED" ? "fallido" : "pendiente";
+        const chainId = Number(event.payload.chainId);
+        const networkLabel = chainId === 137 ? "Polygon PoS" : chainId === 80002 ? "Polygon Amoy" : "Polygon";
+        const direction = event.payload.direction === "RECEIVE" ? "RECEIVE" : "SEND";
+        const notificationTitle = direction === "RECEIVE" ? "USDC recibido" : "Actualización de transacción";
+        const amount = formatTokenAmount(event.payload.amountBaseUnits, event.payload.decimals);
+        const notificationBody = direction === "RECEIVE"
+          ? status === "FAILED"
+            ? `El intento de envío de ${amount} USDC hacia tu wallet en ${networkLabel} aparece como fallido. Verifica el hash en el explorador.`
+            : status === "CONFIRMED"
+              ? `Has recibido ${amount} USDC en ${networkLabel}. Verifica el hash en el explorador.`
+              : `Se detectó un ingreso reportado de ${amount} USDC en ${networkLabel}. El estado sigue pendiente; verifica el hash en el explorador.`
+          : `El estado observado de tu transacción es ${statusLabel}. Verifica la red para confirmar su estado final.`;
         await insertNotification(client, {
           userId: owner,
           eventId: event.id,
           type: "TRANSACTION_STATUS",
-          title: "Actualización de transacción",
-          body: `El estado observado de tu transacción es ${statusLabel}. Verifica la red para confirmar su estado final.`,
-          data: { transactionId, chainId: event.payload.chainId, status, nonAuthoritative: true },
+          title: notificationTitle,
+          body: notificationBody,
+          data: {
+            transactionId,
+            chainId,
+            txHash: event.payload.txHash,
+            direction,
+            fromAddress: event.payload.fromAddress,
+            toAddress: event.payload.toAddress,
+            amountBaseUnits: event.payload.amountBaseUnits,
+            decimals: event.payload.decimals,
+            status,
+            nonAuthoritative: true,
+          },
         });
       }
     }
@@ -196,4 +231,33 @@ export async function runOutboxBatch(): Promise<number> {
     }
   }));
   return events.length;
+}
+
+export function startOutboxWorker(intervalMs = config.outboxPollIntervalMs): () => Promise<void> {
+  let stopped = false;
+  let running = false;
+  let inFlight: Promise<void> | undefined;
+
+  const tick = async () => {
+    if (stopped || running) return;
+    running = true;
+    inFlight = (async () => {
+      try {
+        await runOutboxBatch();
+      } catch (error) {
+        console.error("Outbox poll failed", error instanceof Error ? error.message : "UNKNOWN");
+      } finally {
+        running = false;
+      }
+    })();
+    await inFlight;
+  };
+
+  void tick();
+  const timer = setInterval(() => void tick(), intervalMs);
+  return async () => {
+    stopped = true;
+    clearInterval(timer);
+    await inFlight;
+  };
 }

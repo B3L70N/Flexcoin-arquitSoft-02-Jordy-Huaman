@@ -968,6 +968,93 @@ input:focus-visible {
   font-size: 12px;
 }
 
+.notification-open {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notification-open > p {
+  margin: 0;
+  color: #737b90;
+  line-height: 1.55;
+}
+
+.notification-state {
+  width: fit-content;
+  color: #737b90;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.notification-item.is-unread .notification-state {
+  color: #5e50d1;
+}
+
+.notification-detail-dialog {
+  width: min(620px, calc(100vw - 32px));
+  max-height: min(82vh, 760px);
+  padding: 24px;
+  overflow-y: auto;
+  border: 1px solid #e6e5f2;
+  border-radius: 18px;
+  color: #202943;
+  background: #fff;
+  box-shadow: 0 28px 90px rgba(12, 18, 44, 0.35);
+}
+
+.notification-detail-dialog::backdrop {
+  background: rgba(5, 9, 22, 0.68);
+  backdrop-filter: blur(4px);
+}
+
+.notification-detail-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.notification-detail-header h3 {
+  margin: 8px 0 0;
+  color: #202943;
+  font-size: 20px;
+}
+
+.notification-detail-fields {
+  display: grid;
+  grid-template-columns: minmax(115px, 0.35fr) minmax(0, 1fr);
+  gap: 10px 16px;
+  margin: 20px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid #e6e9f1;
+  font-size: 12px;
+}
+
+.notification-detail-fields dt {
+  color: #788197;
+  font-weight: 700;
+}
+
+.notification-detail-fields dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.notification-detail-fields a {
+  color: #5e50d1;
+}
+
+.theme-toggle {
+  margin-top: 0;
+}
+
 .notification-item.is-unread {
   border-color: #d9d5fa;
   background: #faf9ff;
@@ -1400,6 +1487,233 @@ input:focus-visible {
   border: 1px solid #ececf3;
   border-radius: 11px;
   background: #fff;
+}
+
+html[data-theme="night"] {
+  color-scheme: dark;
+  --ink: #eef2ff;
+  --muted: #94a3c4;
+  --line: rgba(186, 204, 255, 0.14);
+  background: #080c18;
+}
+
+html[data-theme="night"] body {
+  color: #eef2ff;
+  background:
+    radial-gradient(ellipse at 12% 2%, rgba(124, 131, 253, 0.12), transparent 34rem),
+    radial-gradient(ellipse at 92% 92%, rgba(245, 196, 81, 0.045), transparent 30rem),
+    #080c18;
+}
+
+html[data-theme="night"] .page-shell {
+  border-color: rgba(186, 204, 255, 0.14);
+  background: #10172b;
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.42);
+}
+
+html[data-theme="night"] .content-panel,
+html[data-theme="night"] .wallet-connect-card,
+html[data-theme="night"] .notification-panel,
+html[data-theme="night"] .assistant-panel {
+  color: #eef2ff;
+  background: #10172b;
+}
+
+html[data-theme="night"] .form-heading h2,
+html[data-theme="night"] .section-heading h3,
+html[data-theme="night"] .balance-card h3,
+html[data-theme="night"] .balance-content,
+html[data-theme="night"] .balance-grid .balance-card h3,
+html[data-theme="night"] .wallet-info code,
+html[data-theme="night"] .receive-address-block code,
+html[data-theme="night"] .notification-detail-header h3 {
+  color: #eef2ff;
+}
+
+html[data-theme="night"] .form-heading > p,
+html[data-theme="night"] .section-copy,
+html[data-theme="night"] .muted-copy,
+html[data-theme="night"] .wallet-address-label,
+html[data-theme="night"] .balance-row span,
+html[data-theme="night"] .network-picker,
+html[data-theme="night"] .network-status,
+html[data-theme="night"] .wallet-form label,
+html[data-theme="night"] .notification-item p,
+html[data-theme="night"] .notification-detail-fields dt {
+  color: #94a3c4;
+}
+
+html[data-theme="night"] .field label,
+html[data-theme="night"] .label-row label {
+  color: #c8d2eb;
+}
+
+html[data-theme="night"] .input-wrap input,
+html[data-theme="night"] .network-picker select,
+html[data-theme="night"] .wallet-form input,
+html[data-theme="night"] .wallet-form select,
+html[data-theme="night"] .assistant-form input {
+  border-color: rgba(186, 204, 255, 0.2);
+  color: #eef2ff;
+  background: #080c18;
+}
+
+html[data-theme="night"] .input-wrap input:focus {
+  border-color: #7c83fd;
+  background: #0b1020;
+  box-shadow: 0 0 0 4px rgba(124, 131, 253, 0.17);
+}
+
+html[data-theme="night"] .form-kicker,
+html[data-theme="night"] .balance-eyebrow,
+html[data-theme="night"] .demo-symbol,
+html[data-theme="night"] .feature-icon svg {
+  color: #a5b4fc;
+}
+
+html[data-theme="night"] .primary-button,
+html[data-theme="night"] .assistant-toggle {
+  background: linear-gradient(105deg, #7c83fd, #5f68d9);
+  box-shadow: 0 8px 26px rgba(124, 131, 253, 0.2);
+}
+
+html[data-theme="night"] .secondary-button,
+html[data-theme="night"] .wallet-tab.is-active,
+html[data-theme="night"] .wallet-tab:hover {
+  border-color: rgba(186, 204, 255, 0.18);
+  color: #c4ccff;
+  background: #171f38;
+}
+
+html[data-theme="night"] .logout-button,
+html[data-theme="night"] .text-button {
+  color: #a5b4fc;
+}
+
+html[data-theme="night"] .wallet-link-gate,
+html[data-theme="night"] .balance-card,
+html[data-theme="night"] .saved-address-item,
+html[data-theme="night"] .transaction-item,
+html[data-theme="night"] .custody-notice,
+html[data-theme="night"] .send-estimate,
+html[data-theme="night"] .wallet-tab-panel,
+html[data-theme="night"] .notification-detail-dialog {
+  border-color: rgba(186, 204, 255, 0.14);
+  color: #eef2ff;
+  background: #10172b;
+}
+
+html[data-theme="night"] .saved-address-details strong,
+html[data-theme="night"] .transaction-details strong,
+html[data-theme="night"] .saved-address-details code,
+html[data-theme="night"] .transaction-details code,
+html[data-theme="night"] .check-row strong,
+html[data-theme="night"] .wallet-gate-address {
+  color: #eef2ff;
+}
+
+html[data-theme="night"] .saved-address-item,
+html[data-theme="night"] .transaction-item,
+html[data-theme="night"] .send-estimate {
+  background: #10172b;
+}
+
+html[data-theme="night"] .transaction-meta,
+html[data-theme="night"] .balance-footnote,
+html[data-theme="night"] .field-hint,
+html[data-theme="night"] .content-footer {
+  color: #94a3c4;
+}
+
+html[data-theme="night"] .notice {
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #fecaca;
+  background: rgba(127, 29, 29, 0.18);
+}
+
+html[data-theme="night"] .notice[data-tone="info"] {
+  border-color: rgba(165, 180, 252, 0.3);
+  color: #c7d2fe;
+  background: rgba(124, 131, 253, 0.1);
+}
+
+html[data-theme="night"] .receive-layout canvas {
+  border-color: rgba(186, 204, 255, 0.18);
+  background: #eef2ff;
+}
+
+html[data-theme="night"] .balance-card {
+  background:
+    radial-gradient(circle at 100% 0, rgba(124, 131, 253, 0.14), transparent 42%),
+    #10172b;
+}
+
+html[data-theme="night"] .asset-badge,
+html[data-theme="night"] .network-pill {
+  border-color: rgba(245, 196, 81, 0.36);
+  color: #f5c451;
+  background: rgba(245, 196, 81, 0.09);
+}
+
+html[data-theme="night"] .wallet-tabs,
+html[data-theme="night"] .notification-item,
+html[data-theme="night"] .wallet-info,
+html[data-theme="night"] .balance-row,
+html[data-theme="night"] .notification-detail-fields {
+  border-color: rgba(186, 204, 255, 0.14);
+}
+
+html[data-theme="night"] .wallet-tabs {
+  background: #0b1020;
+}
+
+html[data-theme="night"] .wallet-tab {
+  color: #94a3c4;
+}
+
+html[data-theme="night"] .notification-item.is-unread {
+  border-color: rgba(124, 131, 253, 0.5);
+  background: rgba(124, 131, 253, 0.09);
+}
+
+html[data-theme="night"] .notification-state,
+html[data-theme="night"] .notification-item.is-unread .notification-state,
+html[data-theme="night"] .notification-detail-fields a {
+  color: #a5b4fc;
+}
+
+html[data-theme="night"] .notification-detail-fields dd {
+  color: #dce4ff;
+}
+
+html[data-theme="night"] .assistant-message {
+  border-color: rgba(186, 204, 255, 0.14);
+  color: #dce4ff;
+  background: #171f38;
+}
+
+html[data-theme="night"] .assistant-message.is-user {
+  color: #fff;
+  background: #5f68d9;
+}
+
+html[data-theme="night"] .network-status[data-tone="error"] {
+  color: #fca5a5;
+}
+
+html[data-theme="night"] .network-status[data-tone="success"] {
+  color: #86efac;
+}
+
+@media (max-width: 680px) {
+  .notification-detail-fields {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .notification-detail-fields dd:not(:last-child) {
+    margin-bottom: 9px;
+  }
 }
 
 .saved-address-details,
