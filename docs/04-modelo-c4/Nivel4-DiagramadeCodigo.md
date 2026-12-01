@@ -1,13 +1,13 @@
 # Nivel 4 · Diagrama de código
 
-> **Proyecto:** QuillaCoin · **Módulo detallado:** Transferencias internas<br>
-> **Modelo:** C4 · Nivel 4 de 4 · **Notación:** UML · **Versión:** 1.0
+> **Proyecto:** QuillaCoin · **Módulo detallado:** Transferencias simuladas `TST`<br>
+> **Modelo:** C4 · Nivel 4 de 4 · **Notación:** UML · **Versión:** 1.1
 
 ---
 
 ## 1. Objetivo
 
-Mostrar una propuesta de organización para el flujo **Transferir internamente activos entre usuarios**. Esta operación solo cambia el libro de saldos de QuillaCoin. Los retiros externos son otro flujo: se registran con estados y se solicitan al proveedor custodial.
+Mostrar una propuesta de organización para el flujo legado **transferir el activo simulado `TST` entre cuentas de prueba**. Este flujo no representa USDC, no describe una operación del producto no custodial y no firma ni crea transacciones en Polygon.
 
 > **Estado del código:** este diagrama muestra las clases objetivo, no clases ya presentes en el repositorio. La implementación actual usa `src/modules/transfers/transfers.routes.ts` y `transfers.service.ts`; la ruta valida HTTP y el servicio accede directamente al pool PostgreSQL. El caso de uso, la entidad, el puerto `TransferenciaRepository` y su adaptador diagramados aún deben separarse como parte de Clean Architecture.
 
@@ -18,7 +18,7 @@ El chat y el worker de análisis de riesgo son capacidades separadas, descritas 
 | Pregunta que responde | ¿Qué clases existen dentro de un módulo y cómo se relacionan? |
 | Audiencia | Desarrolladores |
 | Notación | UML (diagrama de clases y diagrama de secuencia). El modelo C4 recomienda UML para este nivel |
-| Alcance del diagrama | Transferencia interna en una transacción del almacenamiento autoritativo; no incluye llamadas al proveedor ni a la blockchain |
+| Alcance del diagrama | Transferencia del ledger demo `TST` en una transacción PostgreSQL; no aplica a USDC on-chain |
 | Nivel anterior | `Nivel3-Diagrama-de-Componentes.md` |
 
 ---
@@ -121,14 +121,14 @@ classDiagram
 
 > **Regla de dependencia:** las flechas del código apuntan hacia el dominio. Las clases de infraestructura implementan interfaces del dominio (triángulo hueco); el dominio nunca conoce a la infraestructura.
 
-### 2.2 Clases del módulo Transferencias
+### 2.2 Clases del módulo Transferencias demo `TST`
 
 | Clase | Tipo | Capa | Responsabilidad |
 |---|---|---|---|
 | `TransferenciaController` | Controlador | Presentación | Recibe `POST /api/v1/transferencias` y responde al cliente |
 | `TransferirCriptomonedasUseCase` | Caso de uso | Aplicación | Valida la solicitud y coordina el registro atómico de los dos movimientos internos |
-| `Transferencia` | Entidad | Dominio | Valida origen, destino y monto de la transferencia interna |
-| `MontoTransferencia` | Objeto de valor | Dominio | Monto y criptomoneda con validación propia |
+| `Transferencia` | Entidad | Dominio | Valida origen, destino y monto de la transferencia simulada `TST` |
+| `MontoTransferencia` | Objeto de valor | Dominio | Monto entero de prueba con validación propia |
 | `EstadoTransferencia` | Enumeración | Dominio | COMPLETADA o RECHAZADA; la operación interna se confirma dentro de una transacción |
 | `TransferenciaRepository` | Interfaz | Aplicación/Dominio | Contrato para aplicar el débito, crédito, saldos, transferencia y outbox en una transacción, con idempotencia |
 | `RepositorioTransaccionalLibroAdapter` | Repositorio | Infraestructura | Implementa el contrato con PostgreSQL; el hosting queda por decidir |
@@ -151,7 +151,7 @@ La garantía de concurrencia proviene de una transacción PostgreSQL con actuali
 
 ---
 
-## 3. Diagrama de secuencia: transferencia interna
+## 3. Diagrama de secuencia: transferencia interna demo `TST`
 
 ```mermaid
 sequenceDiagram
@@ -217,7 +217,7 @@ sequenceDiagram
 | 7 | Caso de uso a `TransferenciaController` | Devuelve el resultado confirmado o el rechazo de fondos |
 | 8 | `TransferenciaController` a cliente web | Responde `201 Created` con el identificador, estado, activo y monto; reintentos idénticos retornan el resultado original |
 
-El proveedor custodial y la blockchain **no participan** en esta secuencia. Un retiro externo es un caso de uso distinto que guarda su estado antes de consultar al proveedor y reconcilia respuestas posteriores. Los retiros aún no están implementados; el objetivo de producción los integrará con el custodio seleccionado, mientras desarrollo y validación usarán sandbox.
+La secuencia representa únicamente el ledger legado `TST`. Para USDC, el usuario prepara y firma la transacción en su wallet externa y Polygon es la autoridad de liquidación; ese flujo no está descrito aquí ni implementado todavía.
 
 ---
 

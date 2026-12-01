@@ -2,51 +2,46 @@
 
 ## Objetivo
 
-Describir el problema o necesidad que da origen al sistema QuillaCoin, antes de entrar al análisis funcional y arquitectónico.
-
----
+Describir el problema y el alcance de QuillaCoin como interfaz no custodial para administrar USDC en Polygon.
 
 ## Contexto
 
-QuillaCoin es una plataforma orientada inicialmente a usuarios ubicados en Perú. El objetivo del producto es llegar a un piloto de producción de aproximadamente dos meses que opere con pagos y criptoactivos reales. Los pagos se expresarán en soles peruanos (PEN); los proveedores y activos digitales compatibles aún están por seleccionar.
+QuillaCoin se orienta inicialmente a usuarios ubicados en Perú y a un piloto acotado de aproximadamente dos meses. El usuario conecta una wallet EVM externa y conserva el control exclusivo de sus claves y firmas. QuillaCoin no custodia criptoactivos, no mantiene saldos de USDC en un libro interno y no firma ni envía transacciones en nombre del usuario.
 
-El modelo objetivo usa un libro de saldos propio de QuillaCoin y fondos agrupados bajo un proveedor custodial. QuillaCoin no almacenará claves privadas de usuarios. Los entornos locales y de validación usarán datos y servicios simulados o sandbox; producción deberá integrar proveedores reales y controles acordes con la custodia de fondos. El caso toma como referencia el incidente de Flexcoin en 2014, que motiva priorizar la consistencia y el control de concurrencia.
-
----
+Las pruebas reportadas cubren Polygon Amoy (chain ID `80002`) y Polygon PoS mainnet (chain ID `137`). En Amoy se configuró MetaMask, se obtuvieron 1 POL y 20 USDC de prueba desde faucets oficiales y se verificaron la conexión y la lectura de saldos desde QuillaCoin. En mainnet se transfirieron 2.859047 USDC desde Bybit a la wallet vinculada. QuillaCoin se conectó mediante Alchemy, leyó el contrato oficial de USDC nativo (`0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359`) y mostró 2.859047 USDC y 0 POL. El activo local simulado `TST` y su libro legado se conservan para pruebas; no representan USDC ni fondos reales.
 
 ## Problema a resolver
 
-La plataforma debe permitir a los usuarios:
+La aplicación busca permitir al usuario:
 
-- Gestionar sus cuentas y consultar sus saldos de criptomonedas.
-- Comprar criptomonedas mediante una pasarela de pagos.
-- Transferir saldos entre usuarios de QuillaCoin mediante movimientos internos del libro de saldos, sin enviar una transacción a la blockchain.
-- Solicitar retiros externos a direcciones compatibles mediante el proveedor, registrando y consultando el estado de cada solicitud.
-- Consultar el historial de sus operaciones.
-- Recibir asistencia conversacional para usar la plataforma y consultar únicamente su propia información autorizada.
-- Identificar señales de actividad inusual después de registrar las operaciones, mediante un análisis asíncrono que genere alertas para revisión administrativa.
+- Iniciar sesión en QuillaCoin y vincular una wallet externa mediante un desafío de firma de un solo uso.
+- Consultar USDC asociado a su wallet directamente en la red.
+- Mostrar su dirección pública para recibir USDC y firmar desde su wallet las operaciones de envío.
+- Guardar direcciones externas, como destinos de exchanges, para reutilizarlas al enviar.
+- Acceder a información y enlaces de compra/venta P2P ofrecidos por terceros. La negociación, pago en PEN y liquidación ocurren fuera de QuillaCoin; no se promete disponibilidad de medios de pago, tarifa cero ni compatibilidad universal.
+- Consultar el historial on-chain sin tratar la base de datos de QuillaCoin como fuente autoritativa del saldo.
 
-Y debe hacerlo garantizando que **las operaciones concurrentes no generen inconsistencias en los saldos**, que fue justamente lo que provocó el colapso de la plataforma original.
-
----
+QuillaCoin no procesa pagos en PEN, no ejecuta compras/ventas, no acredita depósitos en un ledger propio y no ofrece transferencias internas de USDC. Las transacciones cripto se firman en la wallet del usuario y se liquidan on-chain; siguen aplicando gas, comisiones de red y condiciones de terceros.
 
 ## Necesidad arquitectónica
 
-El piloto productivo con fondos reales es el objetivo del producto, no una capacidad del backend actual. Antes de habilitarlo se deben seleccionar y validar proveedores, sus condiciones de custodia y operación, las medidas de seguridad, los procedimientos de soporte y continuidad, y los requisitos legales y regulatorios aplicables en Perú. Los entornos de desarrollo y validación permanecen aislados y usan sandbox o datos simulados.
+La arquitectura debe:
 
-El sistema requiere una arquitectura que:
-
-- Separe las reglas de negocio de los detalles tecnológicos.
-- Mantenga un libro de saldos auditable y aplique de forma atómica los débitos y créditos de las transferencias internas.
-- Trate el libro de saldos como fuente de verdad; el caché solo será una vista temporal de lectura.
-- Procese los retiros externos con estados, solicitudes idempotentes y reconciliación con el proveedor ante fallos o respuestas tardías.
-- Mantenga el análisis de riesgo fuera de la ruta crítica: una IA lenta o indisponible no debe impedir ni revertir una transferencia confirmada.
-- Proteja la privacidad y mantenga supervisión humana: el chat no ejecuta movimientos y las alertas de IA no bloquean cuentas automáticamente.
-- Se integre de forma desacoplada con la pasarela peruana y el proveedor custodial, sin asumir una integración directa de QuillaCoin con la blockchain.
-- Sea mantenible y evolutiva y permita operar de forma controlada un piloto productivo de alcance limitado.
-
----
+- Separar autenticación de QuillaCoin y propiedad/control de la wallet.
+- Exigir autenticación JWT y verificar una firma sobre un mensaje ligado al usuario, dirección, red, dominio y expiración; el desafío se consume una sola vez.
+- Mantener las claves privadas fuera del frontend de QuillaCoin y del backend.
+- Consultar y enviar transacciones mediante la wallet del usuario y RPC configurables con fallback; los saldos on-chain no se derivan de `TST`.
+- Distinguir explícitamente Polygon Amoy de Polygon mainnet y no presentar el contrato mainnet de USDC como token de Amoy.
+- Registrar solo metadatos necesarios de wallets, direcciones guardadas y transacciones. El estado local no sustituye la confirmación de la red.
+- Mantener `TST` claramente identificado como simulación heredada y aislarlo de USDC.
+- Proteger autenticación, datos personales, configuración RPC y operaciones, y revisar los requisitos legales y regulatorios aplicables en Perú antes de un piloto.
 
 ## Justificación del proyecto
 
-QuillaCoin busca ofrecer una plataforma cuyo libro y flujos externos protejan la integridad de los saldos y puedan evolucionar hacia un piloto productivo. El incidente de Flexcoin de 2014 motiva priorizar la consistencia, la seguridad y la operación responsable, además de documentar las decisiones arquitectónicas.
+QuillaCoin busca ofrecer una interfaz sencilla para que el usuario opere con una wallet que controla directamente, sin que la aplicación retenga sus criptoactivos o claves. La conexión no custodial reduce el alcance de custodia técnica, pero no elimina riesgos de red, fraude P2P, errores de dirección, obligaciones legales ni la necesidad de controles y soporte. El antecedente de Flexcoin motiva mantener explícitas las fronteras entre el saldo de prueba `TST`, los datos de la aplicación y los activos on-chain.
+
+## Estado
+
+Las pruebas funcionales reportadas incluyen conexión de wallet, lectura de saldos en Amoy y lectura de saldo real en Polygon mainnet. El frontend también incluye recepción, envío firmado, libreta de direcciones e historial on-chain. El backend registra los estados informados por el cliente y no verifica de forma independiente los recibos de la red. Las transferencias de prueba y la lectura en mainnet no implican custodia de fondos ni constituyen una autorización para operar como servicio financiero.
+
+El chatbot ofrece ayuda general sin acceso a información de cuenta. El worker procesa eventos del outbox y genera evaluaciones no vinculantes. Las notificaciones se limitan al centro dentro de la aplicación. No hay acciones automáticas, decisiones de seguridad basadas en IA ni revisión administrativa desde una interfaz. La efectividad del análisis requiere evaluación posterior con datos etiquetados.

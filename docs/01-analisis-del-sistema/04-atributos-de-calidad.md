@@ -23,6 +23,13 @@ En QuillaCoin se consideran relevantes la consistencia y concurrencia del libro,
 | AC09 | Supervisión y transparencia | Las evaluaciones del modelo deben ser identificables como sugerencias, trazables a su evento y versión de modelo/reglas, y sujetas a revisión humana antes de cualquier medida sobre una cuenta. |
 | AC10 | Efectividad evaluable | La calidad del análisis de riesgo debe probarse con datos etiquetados y revisarse ante cambios del modelo/reglas; no se presenta como detección confiable de fraude hasta acordar y cumplir umbrales medibles. |
 
+## Estado de implementación de AC07–AC10
+
+- **AC07:** el worker reclama eventos con `FOR UPDATE SKIP LOCKED`, lease, backoff, límite de intentos e idempotencia de resultados y notificaciones. Un fallo del proveedor no revierte la transferencia ni impide guardar su notificación.
+- **AC08:** el chat no consulta datos de cuenta ni persiste conversaciones. Se filtran patrones comunes de credenciales y datos personales, y el worker envía solo tipo de evento, activo y rango de monto. El filtro de texto es una defensa complementaria, no una garantía para cualquier dato que un usuario escriba.
+- **AC09:** cada evaluación guarda evento, versión del analizador/modelo, resultado y estado de revisión. Las señales son informativas. Falta un flujo de revisión administrativa en la aplicación.
+- **AC10:** pendiente. Antes de presentar el análisis como eficaz se requiere un conjunto de datos etiquetados, criterios de evaluación y umbrales acordados. Actualmente no se afirma que detecte fraude.
+
 ---
 
 ## Clasificación por categoría

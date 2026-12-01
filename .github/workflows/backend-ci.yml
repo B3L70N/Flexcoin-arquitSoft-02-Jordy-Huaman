@@ -1,0 +1,89 @@
+name: Backend CI
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: quillacoin_test
+          POSTGRES_USER: quilla
+          POSTGRES_PASSWORD: quilla
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U quilla -d quillacoin_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://quilla:quilla@localhost:5432/quillacoin_test
+      JWT_ACCESS_SECRET: ci-only-secret-that-is-long-enough-for-hs256
+      APP_ORIGIN: http://localhost:5173
+      COOKIE_SECURE: "false"
+      DATABASE_SSL: "false"
+      RUN_DATABASE_TESTS: "true"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tegnologias/backend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: tegnologias/backend
+        run: npm ci
+
+      - name: Apply database migrations
+        working-directory: tegnologias/backend
+        run: npm run migrate
+
+      - name: Run tests
+        working-directory: tegnologias/backend
+        run: npm test
+
+      - name: Build backend
+        working-directory: tegnologias/backend
+        run: npm run build
+
+      - name: Typecheck tests
+        working-directory: tegnologias/backend
+        run: npm run typecheck:test
+
+      - name: Build production container
+        working-directory: tegnologias/backend
+        run: docker build --tag quillacoin-backend:ci .
+
+  frontend:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tegnologias/frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: tegnologias/frontend
+        run: npm ci
+
+      - name: Build frontend
+        working-directory: tegnologias/frontend
+        run: npm run build

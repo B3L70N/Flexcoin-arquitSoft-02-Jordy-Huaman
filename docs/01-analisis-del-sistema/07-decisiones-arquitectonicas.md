@@ -13,15 +13,15 @@ ADR significa Architecture Decision Record (Registro de Decisión Arquitectónic
 | ID | Decisión arquitectónica | Driver relacionado | Justificación | Resultado |
 |----|-------------------------|--------------------|---------------|-----------|
 | ADR001 | Arquitectura en capas | DA06 Mantenibilidad | Separar Presentación, Lógica de negocio y Datos permite modificar una capa sin afectar las demás. | Capas de Presentación, Lógica de negocio y Datos. |
-| ADR002 | Integridad transaccional del libro de saldos | DA01 Consistencia | Los cambios de saldo deben comprobar fondos y registrar juntos los movimientos relacionados en el almacenamiento autoritativo. | Débito y crédito internos atómicos; sin depender de un bloqueo en memoria. |
+| ADR002 | Integridad transaccional del ledger demo `TST` | DA01 Consistencia | Los cambios del activo de prueba deben registrar juntos los apuntes relacionados en PostgreSQL. | Débito/crédito `TST` atómicos; no aplica a USDC on-chain. |
 | ADR003 | Estrategia de caché para consultas de saldos | DA02 Rendimiento | Reducir consultas repetitivas a la base de datos y mejorar los tiempos de respuesta bajo alta concurrencia. | Decisión objetivo; el backend actual consulta PostgreSQL directamente. Incorporar caché solo con mediciones y política de invalidación coherente. |
-| ADR004 | Integración con pasarela de pagos y proveedor de criptomonedas mediante adaptadores | DA04 Servicios externos | Desacoplar los casos de uso de los proveedores externos permite sustituirlos sin afectar la lógica de negocio. | Integraciones objetivo; proveedor, puertos y adaptadores productivos pendientes. |
+| ADR004 | Integración no custodial con wallet y RPC; compraventa P2P externa | DA04 Servicios externos | El usuario firma desde su wallet; RPC y marketplaces permanecen fuera del núcleo y de la custodia de QuillaCoin. | Wagmi/Viem y fallback RPC como base técnica; P2P externo sin cobros ni compras integrados. |
 | ADR005 | API REST como mecanismo de comunicación | DA05 API REST | La restricción RC03 exige que el frontend y el backend se comuniquen mediante una API REST. | Contratos REST entre frontend y backend. |
 | ADR006 | Clean Architecture como enfoque interno | DA06 Mantenibilidad | Separar las reglas de negocio de los detalles tecnológicos facilita las pruebas y el mantenimiento. | Enfoque objetivo; backend parcialmente organizado por módulos. Faltan casos de uso, entidades y puertos/repositorios separados de Express y PostgreSQL. |
-| ADR007 | Libro interno de saldos y fondos agrupados en un proveedor custodial | DA01 Consistencia, DA04 Servicios externos, DA07 Libro y custodia | El producto debe proteger el libro interno y liquidar los movimientos externos mediante un custodio seleccionado, para un piloto productivo con fondos reales. | Transferencias internas atómicas; compras, depósitos y retiros externos mediante proveedor real y conciliación. Desarrollo y validación usan sandbox/datos aislados. |
+| ADR007 | Modelo no custodial: wallets externas y USDC on-chain | DA03 Seguridad, DA04 Wallet y red externas, DA07 Autoridad on-chain | El usuario conserva claves y firma; QuillaCoin no mantiene un saldo interno de USDC. | Polygon Amoy como red de desarrollo; Polygon mainnet y USDC nativo quedan separados. `TST` sigue siendo simulación legacy. |
 | ADR008 | Asistencia conversacional y análisis de riesgo desacoplado | DA08 Resiliencia asíncrona, DA09 Uso responsable de IA, DA10 Calidad del análisis | La IA aporta asistencia y señales de riesgo sin introducir latencia o autoridad sobre el libro y las cuentas. | Chat acotado y separado; análisis asíncrono desde outbox durable; alertas no vinculantes, evaluadas y sujetas a revisión administrativa. |
 | ADR009 | Autenticación de API con JWT y refresh rotatorio | DA03 Seguridad | La API REST y la SPA requieren autenticación interoperable y sesiones renovables con revocación. | Contraseña con Argon2id, JWT de acceso breve y refresh token rotatorio en cookie HttpOnly/Secure; secretos de refresh persistidos como hash. |
-| ADR010 | PostgreSQL, libro inmutable y proyección transaccional de saldos | DA01 Consistencia, DA07 Libro y custodia | El libro requiere auditoría, idempotencia y débitos/créditos atómicos bajo concurrencia. | PostgreSQL como motor; hosting por decidir. Libro de doble partida inmutable y saldo disponible actualizado en la misma transacción; transferencias internas sin comisión e idempotentes. |
+| ADR010 | PostgreSQL para autenticación, wallets vinculadas y ledger legacy `TST` | DA01 Consistencia, DA07 Custodia | PostgreSQL persiste datos de aplicación y la simulación heredada, pero no es libro de USDC. | La fuente de verdad de USDC es Polygon; PostgreSQL conserva metadatos de wallet/transacción y `TST` de prueba. |
 
 ---
 
@@ -35,7 +35,7 @@ ADR significa Architecture Decision Record (Registro de Decisión Arquitectónic
 | ADR004 | DA04 | Servicios externos |
 | ADR005 | DA05 | API REST |
 | ADR006 | DA06 | Mantenibilidad |
-| ADR007 | DA01, DA04, DA07 | Consistencia, integración y custodia |
+| ADR007 | DA03, DA04, DA07 | Seguridad, integración y autoridad on-chain |
 | ADR008 | DA08, DA09, DA10 | Resiliencia, privacidad, trazabilidad, supervisión y efectividad |
 | ADR009 | DA03 | Seguridad de autenticación y sesiones |
 | ADR010 | DA01, DA07 | Integridad transaccional, auditoría e idempotencia |
@@ -54,13 +54,13 @@ ADR significa Architecture Decision Record (Registro de Decisión Arquitectónic
 
 ---
 
-### ADR002 - Integridad transaccional del libro de saldos
+### ADR002 - Integridad transaccional del ledger demo `TST`
 
-**Decisión.** Aplicar las transferencias internas mediante una operación transaccional del almacenamiento autoritativo. La operación debe comprobar los fondos disponibles y registrar conjuntamente el débito, el crédito y la transferencia. PostgreSQL queda elegido como motor; la técnica concreta de concurrencia se validará con pruebas.
+**Decisión.** Aplicar las transferencias simuladas `TST` mediante una operación transaccional PostgreSQL. La operación comprueba los fondos disponibles y registra conjuntamente el débito, el crédito y la transferencia. Esta decisión describe exclusivamente el ledger heredado de demostración; USDC no se contabiliza en PostgreSQL y sus operaciones son on-chain.
 
-**Justificación.** El driver DA01 (Consistencia) es crítico en QuillaCoin. Un bloqueo en memoria no coordina varias instancias y no sustituye la atomicidad del almacenamiento. El caso histórico de 2014 demuestra el riesgo de no controlar las operaciones concurrentes.
+**Justificación.** El driver DA01 (Consistencia) sigue siendo relevante para el ledger local `TST`. Un bloqueo en memoria no coordina varias instancias y no sustituye la atomicidad del almacenamiento. El caso histórico de 2014 demuestra el riesgo de no controlar operaciones concurrentes.
 
-**Resultado.** El libro autoritativo impide sobregiros, duplicaciones y movimientos parciales mediante transacciones y restricciones compatibles con la base seleccionada.
+**Resultado.** La demo `TST` previene sobregiros, duplicaciones y movimientos parciales con transacciones y restricciones. No constituye custodia ni saldo de USDC.
 
 ---
 
@@ -74,13 +74,13 @@ ADR significa Architecture Decision Record (Registro de Decisión Arquitectónic
 
 ---
 
-### ADR004 - Integración con pasarela de pagos y proveedor de criptomonedas mediante adaptadores
+### ADR004 - Integración no custodial con wallet y RPC; compraventa P2P externa
 
-**Decisión.** Integrar los servicios externos mediante contratos e interfaces, con adaptadores específicos para cada proveedor.
+**Decisión.** El usuario conecta una wallet EVM externa mediante Wagmi/Viem y firma mensajes y transacciones en esa wallet. El navegador consulta la red mediante RPC con fallback configurable. La compra/venta en PEN se limita a orientación y enlaces a marketplaces P2P externos; QuillaCoin no integra una pasarela, widget de compra, custodia ni liquidación P2P.
 
-**Justificación.** El driver DA04 (Servicios externos) obliga a comunicarse con la pasarela de pagos y el proveedor de criptomonedas. Acoplar los casos de uso directamente a los SDK dificultaría cambiar de proveedor o simularlos en pruebas.
+**Justificación.** El control de claves y aprobación de transacciones permanece en el usuario. Separar el RPC, la wallet y los sitios P2P de la lógica del backend evita que QuillaCoin reciba credenciales de firma o datos de pago. Los RPC públicos pueden tener límites y los marketplaces aplican sus propios términos.
 
-**Resultado.** La integración objetivo usará puertos/adaptadores; no hay adaptadores de pagos o custodia implementados en el backend actual. Los proveedores y sus condiciones para producción están pendientes de selección y validación.
+**Resultado.** `@wagmi/core`, `@wagmi/connectors` y Viem quedan configurados en el frontend con Polygon Amoy y fallback RPC. El backend usa Viem para verificar firmas de mensajes de vinculación. La interfaz completa de wallet, lecturas/escrituras on-chain y los enlaces P2P aún no están implementados. Los RPC definitivos, cuotas y condiciones de marketplaces deben validarse antes de producción.
 
 ---
 
@@ -104,35 +104,38 @@ ADR significa Architecture Decision Record (Registro de Decisión Arquitectónic
 
 ---
 
-### ADR007 - Libro interno de saldos con fondos agrupados en un proveedor custodial
+### ADR007 - Modelo no custodial: wallets externas y USDC on-chain
 
-**Estado.** Aceptada como modelo de negocio objetivo para el piloto productivo con fondos reales. La integración operativa no está implementada y depende de completar las condiciones de salida indicadas en este ADR.
+**Estado.** Aceptada como dirección de producto para el MVP. La implementación es parcial y no habilita todavía operaciones con USDC mainnet.
 
-**Decisión.** QuillaCoin mantiene un libro interno de saldos por usuario y activo; los fondos externos del piloto se mantienen agrupados bajo un proveedor custodial seleccionado y validado. QuillaCoin no guarda las claves privadas de los usuarios. Desarrollo y validación operan con sandbox, simuladores y datos aislados. La producción deberá utilizar los servicios reales del custodio y de pagos una vez superadas las condiciones de salida. El backend actual solo tiene el activo local `TST` y no implementa fondeo ni liquidación externa.
+**Decisión.** El usuario conecta y controla una wallet EVM externa. QuillaCoin conserva su autenticación propia, vincula direcciones mediante un desafío de firma autenticado, de un solo uso y con expiración, y no guarda claves privadas ni firma transacciones. El alcance inicial de desarrollo es Polygon Amoy (`80002`). Polygon PoS mainnet (`137`) es una red separada; el USDC nativo de mainnet es `0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359` y no es un contrato de Amoy. No se debe habilitar mainnet hasta aprobarlo y validar controles, RPC, seguridad y obligaciones aplicables.
 
-Una transferencia entre usuarios de QuillaCoin genera un débito y un crédito internos, registrados atómicamente en el libro; no invoca al proveedor ni crea una transacción blockchain. Un retiro externo es un flujo separado: se registra con un identificador idempotente y estados, se solicita al proveedor y se reconcilia con el resultado que este informe. El caché puede acelerar consultas, pero no es la fuente de verdad para fondos disponibles.
+Las acciones de producto son **Recibir USDC** (mostrar dirección pública/QR) y **Enviar USDC** (preparar una transacción y requerir firma explícita del usuario). La lectura y liquidación de USDC ocurren en Polygon; PostgreSQL no lleva saldos USDC ni puede revertir una transacción confirmada. Las transferencias no son movimientos internos instantáneos. `TST` y sus tablas actuales siguen intactos como demostración aislada y no representan fondos reales.
 
-**Drivers.** DA01 (Consistencia), DA04 (Integración con servicios externos) y DA07 (Libro y custodia).
+La compraventa con PEN se realiza fuera de QuillaCoin mediante un marketplace P2P elegido por el usuario. QuillaCoin no procesa pagos, no garantiza que Yape, Plin, BCP o Interbank estén disponibles ni que una operación tenga comisión cero. Las verificaciones, tarifas, disputas y condiciones del marketplace pertenecen a ese tercero.
 
-**Justificación.** Separar los movimientos internos de la liquidación externa reduce dependencias remotas dentro de la operación contable crítica. El libro interno ofrece un registro propio y auditable, mientras que el proveedor abstrae la custodia externa. La idoneidad del libro, la custodia y la conciliación debe verificarse antes de procesar fondos reales.
+**Drivers.** DA03 (Seguridad), DA04 (Servicios externos) y DA07 (Custodia y autoridad sobre activos).
 
-**Consecuencias y pendientes.**
+**Justificación.** Mantener las claves bajo control del usuario reduce la custodia técnica asumida por QuillaCoin y hace explícito quién autoriza cada movimiento. La arquitectura debe separar los metadatos de aplicación del estado on-chain y evitar promesas de recuperación, disponibilidad o costo que dependan de wallets, RPC, red o terceros.
 
-- Los débitos y créditos internos deben persistirse en una transacción atómica y evitar saldos negativos y operaciones duplicadas.
-- Las solicitudes externas pueden tener resultados tardíos o inciertos; se requieren estados, reintentos idempotentes y reconciliación antes de considerarlas finales.
-- No se ha seleccionado el custodio ni la pasarela. Antes del piloto se deberán validar sus capacidades para cuentas agrupadas, depósitos, retiros, conciliación, gestión de incidentes y operación en Perú, junto con los requisitos legales y regulatorios aplicables.
-- Los activos digitales, el hosting de PostgreSQL, el caché, los controles operativos y la política de promoción a producción siguen por definir.
-- La implementación actual no debe conectarse a fondos reales: carece de integración custodial, compras, depósitos, retiros, reconciliación y controles operativos de producción.
+**Consecuencias y restricciones.**
+
+- Los endpoints de vinculación requieren JWT; el desafío queda ligado a usuario, dirección, red, dominio y expiración, se bloquea durante la verificación y se consume en la misma transacción que registra la wallet.
+- La verificación inicial con `viem.verifyMessage` cubre firmas EOA. Las wallets de contrato que requieran EIP-1271 necesitan soporte y pruebas específicas.
+- La configuración Amoy permite RPC fallback; URL de RPC en el navegador no debe contener secretos. Los límites de RPC, gas POL y cargos de terceros no se pueden prometer como cero.
+- Los datos `user_wallets`, `saved_addresses` y `onchain_transactions` son metadatos; la red y el contrato determinan balances y confirmaciones.
+- El frontend actual todavía muestra `TST`; conectar una wallet, leer USDC, recibir, enviar y mostrar historial on-chain siguen pendientes.
+- El acceso a mainnet, el contrato de USDC, la experiencia de confirmación, límites y tarifas requiere pruebas, revisión operativa y legal/regulatoria en Perú.
 
 ---
 
 ### ADR008 - Asistencia conversacional y análisis de riesgo desacoplado
 
-**Estado.** Aceptada como dirección de diseño; proveedor de IA, cola y política de retención pendientes. No implica que estas capacidades estén implementadas.
+**Estado.** Aceptada e implementada en el backend y frontend. Se usa PostgreSQL Outbox y adaptadores Fake/Groq. No se persiste historial conversacional. La política de retención de métricas y evaluaciones requiere definición operativa.
 
-**Decisión.** QuillaCoin ofrece un chat de asistencia a través del backend y una capacidad de análisis posterior de señales de operaciones. El chat solo responde preguntas sobre el uso de la plataforma y, si consulta datos de cuenta, lo hace mediante operaciones autorizadas del backend limitadas al usuario autenticado. No ejecuta transferencias, compras, retiros ni acciones administrativas.
+**Decisión.** QuillaCoin ofrece un chat informativo mediante el backend y análisis asíncrono de señales de operaciones. El chat responde preguntas generales sobre el producto y no consulta datos de cuenta. No ejecuta transferencias, compras, retiros ni acciones administrativas.
 
-Para análisis de riesgo, los eventos de negocio —inicialmente, las transferencias internas— se escriben en un outbox durable dentro de la misma transacción que confirma el movimiento correspondiente. Un worker los reclama y procesa fuera de la ruta HTTP y puede solicitar una evaluación a reglas deterministas o a un proveedor de IA. La salida genera una sugerencia/alerta para revisión, no una decisión financiera o de seguridad.
+Para análisis de riesgo, los eventos de negocio se escriben en un outbox durable dentro de la misma transacción que confirma el movimiento correspondiente. Un worker los reclama y procesa fuera de la ruta HTTP mediante un adaptador configurable. La salida genera una sugerencia no vinculante, no una decisión financiera o de seguridad. El worker no cambia saldos ni estados de transacciones.
 
 **Drivers.** DA08 (Análisis asíncrono), DA09 (Uso responsable de IA) y DA10 (Calidad del análisis).
 
@@ -146,8 +149,9 @@ Para análisis de riesgo, los eventos de negocio —inicialmente, las transferen
 - Las respuestas y puntuaciones deben conservar la referencia del evento y la versión de reglas/modelo. Una alerta no equivale a fraude confirmado.
 - Solo un administrador autorizado puede revisar y resolver alertas. Cualquier suspensión o restricción se ejecuta mediante una acción separada, explícita y auditada; la IA no congela cuentas ni bloquea operaciones.
 - El chat no es fuente de verdad ni canal para ejecutar transacciones. Si el proveedor no está disponible, se informa el fallo y se mantienen independientes las funciones principales.
-- Inicialmente el worker puede reclamar eventos pendientes directamente desde el outbox; un broker externo solo se añade si los requisitos de escala lo justifican. La política de reintentos, retención y recuperación de eventos agotados queda por definir.
+- El worker reclama eventos pendientes directamente desde el outbox; un broker externo solo se añade si los requisitos de escala lo justifican. Los reintentos y eventos agotados quedan identificados en base de datos y requieren recuperación operativa.
 - Los umbrales de calidad, el historial conversacional y las políticas de retención quedan por definir antes de implementar. Los resultados se evalúan con datos etiquetados y no se presentan como detección cierta de fraude.
+- El contrato técnico y la secuencia de integración se detallan en [Diseño de integración de IA](../03-diseño-de-software/diseño-interno/diseño-integracion-ia.md).
 
 ---
 
@@ -170,29 +174,17 @@ El JWT de acceso se envía en el encabezado `Authorization: Bearer <access_token
 
 ---
 
-### ADR010 - PostgreSQL, libro inmutable y proyección transaccional de saldos
+### ADR010 - PostgreSQL para autenticación, wallets vinculadas y ledger legacy `TST`
 
-**Estado.** Aceptada para el diseño del backend inicial. Proveedor/hosting de PostgreSQL, esquema final, nivel de aislamiento y estrategia operativa de copias de seguridad quedan pendientes.
+**Estado.** Aceptada para el backend existente y la persistencia de metadatos. Hosting, copias de seguridad y operación de PostgreSQL siguen pendientes.
 
-**Decisión.** PostgreSQL es el motor relacional elegido. El libro registra movimientos inmutables de doble partida por activo; cada transferencia confirmada produce un débito y un crédito de igual magnitud. La proyección de saldo disponible se mantiene en una tabla de cuentas por usuario y activo y se actualiza en la misma transacción que la transferencia y sus apuntes contables. El hosting de la base se decidirá separadamente al comparar costo, respaldo, disponibilidad y operación.
+**Decisión.** PostgreSQL almacena usuarios, sesiones, wallets vinculadas, desafíos, direcciones guardadas y metadatos de transacciones on-chain. El esquema anterior de cuentas, doble partida e idempotencia se conserva para `TST`, un activo local simulado. No se crea un libro interno ni una proyección de saldo para USDC; su saldo y liquidación se consultan en Polygon.
 
-Las cantidades se representan como unidades enteras mínimas del activo, nunca con coma flotante binaria. El contrato de transferencia no cobra comisión inicialmente, no permite transferirse a sí mismo y requiere que origen y destino sean cuentas activas del mismo activo. La identidad de origen proviene de la autenticación.
+La migración `002_external_wallets.sql` es aditiva: crea `user_wallets`, `wallet_nonces`, `saved_addresses` y `onchain_transactions` sin alterar la migración `001` ni el ledger `TST`. Los datos guardados no contienen claves privadas ni son autoridad sobre el estado de Polygon.
 
-**Contrato HTTP inicial de transferencia.**
+**Contrato HTTP legacy de `TST`.**
 
-- `POST /api/v1/transferencias`, autenticado con `Authorization: Bearer <access_token>`
-- `Idempotency-Key` obligatorio en el encabezado; el cuerpo contiene `destinoId`, `activo` y `montoUnidades` como cadena decimal entera positiva. El origen no viene en el cuerpo.
-- En éxito responde `201 Created` con `transferenciaId`, estado y monto/activo registrados.
-- Un reintento con la misma clave y la misma solicitud no crea otro movimiento y devuelve el resultado original. Reutilizar la clave con datos diferentes se rechaza con `409 Conflict`.
-- Una solicitud autenticada y válida que se rechaza por fondos insuficientes consume la clave y guarda el resultado `409`; los reintentos idénticos reciben ese resultado aunque el saldo cambie. Para intentar de nuevo después de agregar fondos se usa una clave nueva. Este rechazo no crea transferencia, apuntes, cambios de saldo ni evento outbox.
-- Los errores de autenticación (`401`) o validación (`400`) ocurren antes de reservar la clave y no la consumen. Los errores técnicos transitorios revierten la reserva y permiten reintentar con la misma clave. Ningún rechazo deja movimientos parciales.
-
-**Transacción lógica.** Tras autenticar y validar la solicitud, reservar la clave de idempotencia y comprobar si ya existe un resultado para esa clave y hash de solicitud. Si ya existe, devolver el resultado original o rechazar el uso con un cuerpo distinto. Para una solicitud nueva, bloquear las cuentas de origen y destino en orden determinista y comprobar los fondos. Si son insuficientes, guardar el resultado terminal `409` en el registro idempotente y confirmar ese registro sin crear transferencia, apuntes, cambios de saldo ni outbox. Si alcanzan, debitar/acreditar, insertar transferencia, dos apuntes balanceados y el evento outbox, y confirmar todo en una sola transacción. Un error técnico revierte la reserva para permitir reintento; autenticación y validación ocurren antes de reservar. La restricción única de idempotencia y las escrituras condicionales/locks de PostgreSQL protegen ante solicitudes concurrentes; no se usan bloqueos en memoria.
-
-**Consecuencias y pruebas obligatorias.**
-
-- La fuente auditable son los apuntes inmutables; la proyección acelera consultas, pero debe reconciliarse con la suma del libro.
-- Una corrección contable se hace mediante apuntes compensatorios, nunca editando o borrando movimientos confirmados.
-- Cada transferencia debe producir apuntes cuyo total neto sea cero para el activo y actualizar ambos saldos y el outbox de forma atómica.
-- Pruebas de integración deben cubrir transferencias concurrentes sobre un mismo origen, claves idempotentes repetidas/conflictivas, rechazo por saldo insuficiente repetido con la misma clave, nuevo intento con clave nueva, errores de validación sin consumo de clave, fallos técnicos con reserva revertida y consistencia entre apuntes y proyecciones.
-- Los detalles numéricos de precisión/límites por activo deben fijarse en el catálogo de activos antes de implementar.
+- El endpoint legado `POST /api/v1/transferencias` opera sobre `TST` dentro de pruebas locales; no es una transferencia de USDC ni una capacidad de producción.
+- Se conservan las garantías de atomicidad e idempotencia del esquema `001` para validar el ejemplo contable.
+- La autoridad de saldo USDC es el contrato on-chain de la red activa. Un dato almacenado localmente debe enlazarse a red, contrato y hash de transacción y mostrarse como observación, no como saldo conciliado.
+- La migración `002_external_wallets.sql` es aditiva y no cambia `assets`, `accounts`, `transfers` o `ledger_entries`.

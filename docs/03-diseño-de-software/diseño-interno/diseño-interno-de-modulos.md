@@ -1,19 +1,19 @@
 # Diseño interno de módulos
 
-> **Estado:** arquitectura objetivo de un producto destinado a un piloto productivo con fondos reales. La implementación actual es parcial y no está habilitada para procesarlos.
->
-> **Modelo:** libro interno de saldos con fondos agrupados en un proveedor custodial.
+> **Modelo:** aplicación no custodial para wallets externas y USDC on-chain. El ledger `TST` es una simulación heredada y separada.
 >
 > **Decisiones relacionadas:** [ADR007–ADR010](../../01-analisis-del-sistema/07-decisiones-arquitectonicas.md).
 
 ## 1. Propósito y alcance
 
-Este documento describe las responsabilidades y límites de los módulos del backend. La transferencia interna y el retiro externo son casos de uso distintos:
+Este documento describe responsabilidades y límites. En el modelo de producto, el usuario conserva su clave privada y firma desde una wallet externa. QuillaCoin no custodia USDC, no mantiene un saldo interno de USDC y no firma ni transmite operaciones en nombre del usuario.
 
-- Una **transferencia interna** mueve saldo entre dos usuarios de QuillaCoin, actualizando el libro autoritativo en una operación atómica. No llama al proveedor custodial ni a una blockchain.
-- Un **retiro externo** solicita al proveedor custodial enviar activos a un destino externo. Tendrá su propio registro, estados, clave de idempotencia y reconciliación. El backend actual no implementa retiros; desarrollo/validación usarán sandbox y producción el proveedor real seleccionado.
+- **Vinculación de wallet:** el usuario autenticado solicita un desafío limitado por usuario, dirección, red, dominio y expiración; el backend verifica la firma y consume el desafío una sola vez.
+- **USDC on-chain:** la wallet del usuario firma los envíos; el navegador consulta la red por RPC. Las transferencias no son movimientos internos instantáneos y PostgreSQL no es la fuente de verdad del saldo.
+- **Compra/venta P2P:** ocurre fuera de QuillaCoin. La aplicación puede presentar enlaces o instrucciones, pero no procesa PEN, no garantiza métodos disponibles y no promete comisión cero.
+- **`TST`:** el activo y libro existentes continúan como demostración local aislada. No representan USDC, depósitos ni fondos reales.
 
-El modelo de producción usa un libro interno y custodia externa agrupada; QuillaCoin no almacena claves privadas de usuarios. Desarrollo y validación se mantienen aislados con sandbox, simuladores y datos no productivos. El backend actual solo tiene el activo local simulado `TST` y no implementa depósitos, compras, pagos ni retiros. PostgreSQL es el motor elegido; su hosting y la caché siguen pendientes.
+El desarrollo inicial usa Polygon Amoy (`80002`). El USDC nativo de Polygon PoS (`137`, `0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359`) no es un token de Amoy y permanece deshabilitado allí. PostgreSQL es el motor elegido; el hosting y la caché siguen pendientes.
 
 ### Estado de la implementación actual
 
@@ -23,10 +23,13 @@ El modelo de producción usa un libro interno y custodia externa agrupada; Quill
 | Registro, login, refresh y perfil | Implementados parcialmente en `src/modules/auth/`; las rutas de refresh/logout validan `Origin` y usan cookie protegida. |
 | Consulta de saldos | Implementada en `src/modules/balances/balances.routes.ts`. |
 | Transferencia interna | Implementada en `src/modules/transfers/`; el servicio contiene SQL y coordina la transacción PostgreSQL, idempotencia, apuntes y outbox. |
+| Vinculación de wallets | Endpoints autenticados de desafío, verificación `viem.verifyMessage` y listado en `src/modules/wallets/`; migración `002` y pruebas de integración PostgreSQL `_test` aprobadas. |
 | Clean Architecture completa | Pendiente: faltan capas explícitas de dominio, casos de uso y puertos/repositorios desacoplados de Express/`pg`. |
-| Compras, depósitos, retiros, pagos, chat, notificaciones, worker y caché | No implementados. |
+| Conexión visual de wallet, consulta/envío USDC, direcciones guardadas e historial on-chain | Implementados en el frontend; las operaciones se firman en la wallet del usuario. |
+| Compras/ventas integradas, depósitos custodiados y retiros de servidor | Fuera del modelo no custodial aprobado. Los enlaces P2P externos aún no están implementados. |
+| Chat, notificaciones y worker | Implementados en el backend y frontend; caché pendiente. |
 
-El objetivo de producción con fondos reales requiere completar la arquitectura y las integraciones, además de superar las condiciones de salida operativas, de seguridad y regulatorias. Las pruebas locales/sandbox no sustituyen esa preparación.
+El uso en producción con fondos reales requiere controles operativos, de seguridad y regulatorios. Las pruebas locales/sandbox no sustituyen esa preparación. El análisis de riesgo aún requiere evaluación con datos etiquetados antes de atribuirle efectividad.
 
 El diagrama C4 de Nivel 4 contiene el detalle de clases y secuencia para la transferencia interna: [`Nivel4-DiagramadeCodigo.md`](../../04-modelo-c4/Nivel4-DiagramadeCodigo.md). Las decisiones de custodia, IA, autenticación y libro están en [ADR007–ADR010](../../01-analisis-del-sistema/07-decisiones-arquitectonicas.md).
 
@@ -37,13 +40,12 @@ La separación por módulos es lógica; la forma de despliegue objetivo sigue si
 ```text
 src/
 ├── modules/
-│   ├── usuarios/          # registro, autenticación y sesiones
-│   ├── libro-saldos/
-│   ├── transferencias/
-│   ├── retiros/
-│   ├── compras/
-│   ├── pagos/
-│   └── notificaciones/
+│   ├── auth/              # identidad QuillaCoin y sesiones
+│   ├── wallets/           # desafíos y direcciones vinculadas
+│   ├── saved-addresses/   # destinos externos del usuario
+│   ├── onchain/           # metadatos de transacciones observadas
+│   ├── balances/          # saldo TST legacy; lectura USDC futura
+│   └── transfers/         # transferencias TST legacy
 ├── workers/
 │   └── analisis-riesgo/
 └── shared/
@@ -53,15 +55,17 @@ src/
 
 | Módulo | Responsabilidad y límites |
 |---|---|
-| `usuarios` | Identidad, autenticación, perfiles y permisos. |
-| `libro-saldos` | Libro inmutable de doble partida y proyección transaccional de saldos por usuario y activo en PostgreSQL. |
-| `transferencias` | Valida y solicita movimientos internos al libro. No conoce proveedores ni redes blockchain. |
-| `retiros` | Registra solicitudes externas, su ciclo de estados e idempotencia; coordina el proveedor custodial mediante un puerto. |
-| `compras` y `pagos` | Gestiona órdenes y pagos en PEN mediante una pasarela, seleccionada posteriormente. Un pago confirmado no debe acreditarse dos veces. |
+| `auth` | Identidad, autenticación y perfiles de QuillaCoin. |
+| `wallets` | Genera y verifica desafíos de firma ligados al usuario autenticado, red, dirección, dominio y expiración; nunca recibe ni almacena claves privadas. |
+| `saved-addresses` | Guarda etiquetas y destinos públicos por usuario y red; no transmite fondos. |
+| `onchain` | Persiste metadatos de transacciones observadas; Polygon sigue siendo autoridad del estado y saldo. |
+| `balances` y `transfers` | Mantienen el saldo simulado `TST` para demostración local. No acreditan ni transfieren USDC. |
+| `frontend wallet client` | Usa Wagmi/Viem, wallet externa y RPC fallback; prepara operaciones que el usuario revisa y firma. No es un módulo de custodia. |
+| `P2P externo` | Enlaces/guías hacia terceros; sin creación de órdenes, pagos PEN ni estados de liquidación dentro de QuillaCoin. |
 | `notificaciones` | Comunica cambios de estado; no decide si una operación financiera fue confirmada. |
 | `asistencia` | Atiende el chat mediante la API. Consulta información de cuenta solo por casos de uso autorizados; no tiene herramientas para ejecutar operaciones financieras. |
 | `workers/analisis-riesgo` | Consume eventos durables del outbox/cola, aplica reglas y/o consulta un proveedor de IA, y persiste alertas no vinculantes para revisión. Se ejecuta fuera del proceso HTTP. |
-| Adaptadores externos | Implementarán contratos para pagos y custodia. El backend aún no tiene esos adaptadores; proveedor real por seleccionar y sandbox/simuladores para desarrollo y validación. |
+| Adaptadores externos | El cliente de wallet y el RPC se usan desde el navegador. No se implementan adaptadores de pagos ni de custodia. |
 
 ## 3. Dependencias entre capas
 
@@ -69,15 +73,18 @@ El diseño objetivo aplica Clean Architecture: Presentación invoca Aplicación;
 
 ```mermaid
 flowchart LR
-    P[Presentación / API REST] --> A[Aplicación / casos de uso]
-    A --> D[Dominio / reglas y contratos]
-    I[Infraestructura / adaptadores y repositorios] -. implementa contratos .-> D
-    A --> L[Puerto del libro autoritativo]
-    R[Casos de uso de retiros] --> C[Puerto del proveedor custodial]
-    C -. implementado en desarrollo por .-> S[Adaptador sandbox/simulado; producción usa proveedor seleccionado]
+    U[Usuario] --> W[Wallet externa: firma y claves]
+    W --> RPC[RPC Polygon Amoy]
+    P[Frontend / API REST] --> A[Backend / casos de uso]
+    A --> D[Reglas de dominio]
+    A --> I[PostgreSQL: usuarios, desafíos y metadatos]
+    A --> V[Verificación local viem.verifyMessage]
+    W -->|firma de desafío| P
+    P -->|lecturas y transacciones firmadas| RPC
+    L[Ledger local TST] -. solo demo .-> I
 ```
 
-La raíz de composición debe conectar las implementaciones concretas. El backend actual usa Node.js + Express y PostgreSQL; hosting, caché y proveedores de IA siguen por seleccionar. La composición actual no implementa todavía los puertos/adaptadores descritos por el diseño objetivo.
+La clave privada nunca cruza los límites de la wallet. La API solo verifica un mensaje de vinculación; no recibe una transacción para firmarla. El backend actual usa Node.js + Express y PostgreSQL; hosting, caché y proveedores de IA siguen por seleccionar.
 
 ## 4. Asistencia conversacional
 
@@ -85,15 +92,17 @@ La raíz de composición debe conectar las implementaciones concretas. El backen
 
 El proveedor se integra mediante un puerto/adaptador. Se limita el tamaño y frecuencia de las consultas, se evita enviar credenciales, secretos y datos personales innecesarios, y se trata el texto del usuario como entrada no confiable. Si el servicio de IA falla o demora, el chat informa que no puede responder; las funciones financieras siguen disponibles.
 
+El contrato técnico propuesto para el chat y el worker de riesgo, incluidos los límites de datos, reintentos y criterios de aceptación, se detalla en [Diseño de integración de IA](./diseño-integracion-ia.md).
+
 ## 5. Autenticación y sesión
 
 El módulo `usuarios` gestiona registro y autenticación con correo y contraseña. La contraseña se guarda exclusivamente como hash Argon2id. El JWT de acceso es de vida corta y el cliente lo conserva solo en memoria; el refresh token rota en cada renovación, viaja en cookie `HttpOnly`, `Secure` y con `SameSite` apropiado, y su hash se persiste para poder revocarlo. El cierre de sesión revoca el refresh token. Los endpoints mínimos son `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout` y `GET /api/v1/auth/me`.
 
 Las rutas que usan refresh cookie se protegen frente a CSRF validando el `Origin` permitido. El middleware valida firma, expiración y estado de cuenta del JWT y coloca el `usuarioId` autenticado en el contexto de la petición. La API nunca toma la identidad de origen financiera del body. Verificación de correo y recuperación de contraseña no están implementadas; las expiraciones actuales son 15 minutos para el access token y 30 días para el refresh token.
 
-## 6. Transferencia interna
+## 6. Transferencia interna heredada de `TST`
 
-El endpoint toma la identidad de origen de la sesión autenticada, valida el destinatario, el activo y el monto, y entrega la operación al servicio transaccional. En la implementación actual, esta orquestación vive en la ruta y el servicio PostgreSQL; aún no existe un caso de uso ni una entidad de dominio separados.
+Esta sección describe exclusivamente la simulación local `TST`. No es una transferencia de USDC ni forma parte del modelo no custodial. El endpoint toma la identidad de origen de la sesión autenticada, valida el destinatario, el activo y el monto, y entrega la operación al servicio transaccional.
 
 La persistencia debe comprobar fondos e idempotencia y registrar el débito, el crédito, la actualización de los saldos y la transferencia como una única transacción PostgreSQL. Si falla cualquier paso, no queda un movimiento parcial. Las cuentas involucradas se serializan con escrituras condicionales o bloqueos de fila en orden determinista; no se usan bloqueos en memoria.
 
@@ -119,32 +128,31 @@ Al confirmar la transferencia, el evento requerido para análisis se inserta en 
 
 ## 7. Análisis asíncrono de riesgo (previsto; no implementado)
 
-Inicialmente, el worker analiza transferencias internas confirmadas que tengan un evento en el outbox. Reclama los eventos pendientes, construye un conjunto minimizado de señales —preferentemente atributos derivados y seudónimos, no identificadores personales directos— y ejecuta reglas deterministas y/o solicita una evaluación al proveedor de IA. El resultado contiene una alerta o puntuación no vinculante, referencia al evento, señales resumidas, versión del analizador y estado de revisión. No demuestra por sí solo fraude.
+El worker analiza transferencias confirmadas que tienen un evento en el outbox. Reclama eventos pendientes con lease, construye señales minimizadas y solicita una evaluación al adaptador configurado. El resultado se guarda como evaluación no vinculante ligada al evento y versión del analizador. No demuestra por sí solo fraude; AC10 requiere evaluación con datos etiquetados.
 
 Los errores temporales se reintentan; los eventos no procesables deben quedar visibles para recuperación manual. El procesamiento es idempotente para no duplicar alertas. El worker no accede a claves ni firma movimientos, y no puede suspender usuarios ni rechazar operaciones. Las medidas sobre cuentas se realizan únicamente a través de funciones administrativas autorizadas y auditadas.
 
-## 8. Retiro externo (previsto; no implementado)
+## 8. Wallets y operaciones on-chain
 
-**Capacidad prevista; no implementada.** El retiro tendrá un flujo independiente de la transferencia interna:
+La vinculación de dirección está implementada en el backend con `POST /api/v1/wallets/nonce`, `POST /api/v1/wallets/verify` y `GET /api/v1/wallets`. El cliente se autentica con el JWT de QuillaCoin. El nonce/challenge se asocia a usuario, dirección, `chainId`, mensaje exacto y expiración; durante la verificación se bloquea, se valida la firma con `viem.verifyMessage`, se registra la wallet y se consume el desafío dentro de una transacción.
 
-1. Validar usuario, activo, monto y destino externo.
-2. Registrar la solicitud con una clave idempotente y un estado inicial antes de invocar al adaptador.
-3. En desarrollo/validación, enviar la solicitud al sandbox o simulador; en producción, al proveedor custodial seleccionado.
-4. Persistir la respuesta o mantener un estado pendiente cuando el resultado sea incierto.
-5. Reconciliar el estado con el proveedor antes de tratarlo como final y comunicar el resultado.
+El contrato no permite que el cliente elija el `userId`, la red debe coincidir con `POLYGON_CHAIN_ID`, las direcciones se normalizan y una dirección ya vinculada no puede apropiarse desde otra cuenta. La implementación inicial verifica firmas EOA; wallets de contrato que requieran EIP-1271 no están cubiertas.
 
-Los reintentos no deben crear retiros duplicados. QuillaCoin no envía transacciones directamente a la blockchain en esta fase; la liquidación externa corresponde al proveedor. La política exacta de reserva, liberación y contabilización del saldo de un retiro queda pendiente de especificación antes de implementar.
+La configuración Wagmi/Viem del frontend tiene Polygon Amoy (`80002`) activo y fallback RPC configurable. La dirección del USDC nativo de Polygon PoS (`137`) está separada; no existe un contrato Amoy predeterminado. Aún no están implementados los controles visuales de wallet, lectura de saldo, envío, QR, libreta de direcciones ni indexación/historial.
+
+Cuando se implementen envíos, el navegador debe presentar monto, token, red y destinatario para aprobación explícita desde la wallet. No se debe pedir una seed phrase ni una clave privada. Los datos `onchain_transactions` serán un índice/metadato y su estado deberá contrastarse con la red.
 
 ## 9. Decisiones aún abiertas
 
-- Proveedor de pagos disponible para Perú y sus tarifas, límites y condiciones.
-- Proveedor custodial de producción, disponibilidad de sandbox, activos, redes y condiciones de operación.
-- Activos admitidos, redes, precisión, mínimos, liquidez y comisiones.
+- Si y cuándo habilitar Polygon mainnet, junto con el contrato, límites, confirmaciones, soporte y control de riesgos.
+- Contrato de token de prueba para Amoy; no asumir que el USDC de mainnet existe en testnet.
+- Proveedores RPC y cuotas, política de fallback, seguridad del navegador y observabilidad de indisponibilidad.
+- Soporte futuro de wallets de contrato (EIP-1271) además de firmas EOA.
+- Límites, confirmaciones, historial y comportamiento de transacciones reemplazadas/revertidas.
+- Marketplace P2P a enlazar, términos, disponibilidad local y revisión legal; no se garantiza medio de pago ni tarifa.
 - Proveedor/hosting de PostgreSQL, copias de seguridad y monitoreo.
 - Duración del JWT, verificación de correo, recuperación de contraseña y política de bloqueo de intentos.
-- Política para idempotencia en rechazos deterministas; catálogo de activos, precisión y límites.
 - Tecnología y política de invalidación del caché.
-- Estados de retiro, tratamiento de fondos reservados y procedimientos de reconciliación.
 - Flujo automatizado de CI/CD y controles para promover despliegues.
 - Proveedor/modelo de IA, datos permitidos, política de retención y metas de latencia.
 - Política de reclamación/concurrencia del worker, reintentos, retención del outbox y tratamiento de eventos agotados; un broker externo podría añadirse si el volumen lo justifica.

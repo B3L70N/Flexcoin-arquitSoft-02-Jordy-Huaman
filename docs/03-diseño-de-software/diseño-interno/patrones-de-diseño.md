@@ -16,30 +16,37 @@ El backend es una implementación parcial. La tabla distingue patrones que ya ap
 
 | Patrón | Dónde se usa | Problema que resuelve | Implementación objetivo | Estado en el backend |
 |---|---|---|---|---|
-| Adapter | Pagos y retiros → proveedores externos | Aislar APIs de terceros y permitir sustituirlas | API REST del proveedor seleccionado | Pendiente; no hay integraciones de pagos/custodia |
+| Adapter / Fallback RPC | Wallet y RPC Polygon desde el navegador | Aislar el proveedor inyectado y continuar lecturas si falla el RPC primario | Wagmi/Viem `injected()` y transporte fallback | Implementado en frontend; no implica WalletConnect por QR |
+| Challenge de un solo uso | Vinculación de wallets | Evitar vincular una dirección sin control de firma y limitar replay | Nonce aleatorio, mensaje ligado a usuario/red/dominio/expiración y consumo atómico | Implementado inicialmente con PostgreSQL y `viem.verifyMessage`; validar integración |
+| Enlace externo | Acceso a marketplace P2P | Mantener compra/venta fuera de la aplicación | Navegación a un marketplace elegido | Pendiente; no se integra pago, cotización ni liquidación |
 | Repository | Módulos → almacenamiento transaccional | Evitar acoplar reglas y casos de uso a PostgreSQL | Puerto de repositorio y adaptador PostgreSQL | Parcial/pendiente; `transfers.service.ts` contiene SQL y transacciones directamente |
 | Decorator / caché | Consultas de saldos | Acelerar lecturas sin sustituir el origen autoritativo | Caché derivada con política de invalidación | No implementado |
-| Transactional Outbox | Transferencias → análisis asíncrono | Persistir el evento junto al movimiento | Tabla PostgreSQL insertada en la transacción financiera; worker reclama y reintenta | Parcial: tabla y escritura implementadas; worker, reintentos y análisis no implementados |
-| Consumer idempotente | Worker de análisis de riesgo | Tolerar entregas repetidas sin duplicar alertas | Identificador único y persistencia idempotente | No implementado |
-| Adapter / Strategy | Chat y análisis → proveedor de IA | Aislar al proveedor/modelo de los casos de uso | Puerto y adaptadores para API del proveedor | No implementado; proveedor por seleccionar |
+| Transactional Outbox | Transferencias y cambios de estado → notificación/análisis | Persistir evento junto a cambio en PostgreSQL | Tabla, worker con `SKIP LOCKED`, leases, backoff y claves únicas | Implementado; AC10 sigue pendiente |
+| Consumer idempotente | Worker de análisis/notificaciones | Tolerar reentregas sin duplicar el efecto lógico | Unicidad por usuario/evento/tipo y evento/versión | Implementado en persistencia de resultados |
+| Adapter / Strategy | Chat y análisis → proveedor de IA | Aislar proveedor/modelo de los servicios | Puertos de chat/riesgo y adaptadores Fake/Groq | Implementado; Fake por defecto local y Groq configurable |
+| Fallback RPC | Lecturas Polygon en navegador | Probar RPC alternativos ante error del primario | Transporte fallback configurado por red en Wagmi/Viem | Implementado para lecturas; disponibilidad depende de endpoints/cuotas |
 
 ## Cómo funciona cada patrón
 
 | Patrón | En pocas palabras |
 |---|---|
-| Adapter | Traduce las operaciones de compra o retiro externo al contrato de un proveedor. Las transferencias entre usuarios no llaman a ese adaptador. |
+| Wallet y RPC | El frontend solicita la firma a la wallet externa; el RPC solo transporta la lectura o transacción firmada. QuillaCoin no obtiene claves ni opera como custodio. |
+| Challenge de un solo uso | El backend genera un mensaje con usuario, dirección, red, dominio y expiración. Bloquea el desafío, verifica la firma y consume el nonce con el registro del vínculo. |
+| Enlace externo | Presenta acceso a un tercero; pago, tarifas, verificación y disputas no se procesan en QuillaCoin. |
 | Repository | En el diseño objetivo, el caso de uso solicita registrar un movimiento; el repositorio aplica débito, crédito y transferencia atómicamente. El servicio actual lo realiza directamente con SQL. |
 | Decorator | Puede servir una vista temporal de lectura; el saldo disponible siempre se valida contra el libro autoritativo. |
-| Transactional Outbox | El evento se guarda junto con la transferencia en una sola transacción. El backend actual lo persiste, pero aún no hay worker que lo reclame/procese y reintente. |
-| Consumer idempotente | El worker registra que procesó cada evento de modo que recibirlo otra vez no duplica el efecto lógico. |
-| Adapter / Strategy | Los casos de uso dependen de un contrato, no de un proveedor específico de IA; el resultado sigue siendo una sugerencia. |
+| Transactional Outbox | El evento se guarda junto al cambio PostgreSQL. El worker lo reclama con lease y `FOR UPDATE SKIP LOCKED`, reintenta con backoff y marca fallos terminales. |
+| Consumer idempotente | Restricciones únicas impiden duplicar alerta o evaluación para el mismo evento/versionado aunque el procesamiento se reintente. |
+| Adapter | Chat/análisis dependen de puertos. `FakeAiAdapter` y `GroqAiAdapter` implementan resultados acotados; el resultado de riesgo es solo señal. |
+| Fallback RPC | Wagmi/Viem usa configuración de endpoints alternativos para lecturas; no cambia la firma, que permanece en la wallet del usuario. |
+| Repository / Service | Los servicios orquestan reglas y consultas PostgreSQL. La capa Service está presente; Repository como abstracción completa no, porque varios servicios importan `pool` y SQL directamente. |
 
 ## Beneficio
 
-- Cambiar la pasarela o el proveedor custodial afecta a su adaptador, no a las transferencias internas.
-- La tecnología de caché se puede sustituir; no participa en la contabilización ni en la autorización de fondos.
-- La transferencia implementada registra juntos movimientos, proyección de saldos y evento outbox en una transacción PostgreSQL; falta la conciliación operativa antes del piloto productivo con fondos reales.
-- La IA queda fuera de la ruta crítica. Su demora puede postergar alertas, nunca alterar el resultado de una transferencia confirmada.
+- Cambiar un RPC o conector no cambia el control de claves: las firmas permanecen en la wallet del usuario.
+- PostgreSQL puede almacenar metadatos, pero no es autoridad del saldo USDC; `TST` conserva su ledger simulado independiente.
+- La transferencia `TST` implementada registra movimientos y outbox en una transacción PostgreSQL; no representa liquidación on-chain.
+- La IA queda fuera de la ruta de firma y liquidación. Su demora o fallo no autoriza ni revierte una transacción.
 - La puntuación del modelo no confirma fraude ni produce suspensiones automáticas; las alertas requieren revisión autorizada y auditada.
 
 ## Patrones previstos para siguientes iteraciones
@@ -49,5 +56,5 @@ El backend es una implementación parcial. La tabla distingue patrones que ya ap
 | Observer | Operaciones → Notificaciones | Al implementar las notificaciones de estado |
 | Factory | Compras → Transferencias | Si crear la operación se vuelve complejo por validaciones cruzadas |
 | Facade | Comunicación entre módulos | Cuando los módulos crezcan y necesiten una única puerta de entrada |
-| Strategy | Adaptadores de pago y custodia | Cuando haya más de un proveedor que deba intercambiarse |
+| Strategy | Selección/fallback de RPC | Cuando se formalicen métricas, cuotas y reglas de failover |
 | Circuit Breaker | Llamadas del chat/worker al proveedor de IA | Si la integración requiere limitar fallos repetidos y recuperar el servicio de forma controlada |

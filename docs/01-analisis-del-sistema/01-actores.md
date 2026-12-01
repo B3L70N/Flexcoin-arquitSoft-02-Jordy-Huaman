@@ -1,52 +1,41 @@
-#  Actores del sistema
+# Actores del sistema
 
 ## Objetivo
 
-Determinar quiénes interactúan con el sistema y qué necesitan realizar.
-
----
+Identificar quiénes interactúan con QuillaCoin y qué responsabilidades conserva cada parte en el modelo no custodial.
 
 ## Actores identificados
 
 | Actor | ¿Qué necesita realizar? |
-|-------|-------------------------|
-| Usuario en Perú | Registrarse, iniciar sesión, consultar sus saldos, comprar activos, transferirlos internamente, solicitar retiros externos y consultar el historial de sus operaciones. |
-| Administrador | Administrar las cuentas de usuario, supervisar las operaciones y alertas de riesgo, consultar registros y gestionar la configuración general del sistema. |
-| Pasarela de pagos | Procesar los pagos realizados por los usuarios para la compra de criptomonedas y comunicar el resultado de las operaciones. |
-| Proveedor custodial de criptomonedas | Mantener los fondos agrupados y proporcionar, mediante API, servicios de consulta, adquisición y retiros externos. El proveedor de producción está por seleccionar; desarrollo y validación usarán su sandbox o un simulador. |
-| Red blockchain | Liquidar los retiros externos que el proveedor custodial envía a la cadena; la integración directa de QuillaCoin no forma parte del modelo inicial. |
-| Servicio de notificaciones | Enviar notificaciones a los usuarios sobre el estado de sus compras, transferencias internas y retiros. |
-| Proveedor de IA | Responder consultas acotadas del asistente y, si se selecciona esta opción, analizar señales minimizadas de operaciones. No autoriza movimientos ni ejecuta acciones de seguridad. |
-
----
+|---|---|
+| Usuario en Perú | Iniciar sesión, vincular una wallet externa, consultar información de USDC, recibir en su dirección, firmar envíos y guardar direcciones de destino. |
+| Administrador | Administrar cuentas y supervisar el servicio; no puede acceder a claves privadas ni firmar por los usuarios. |
+| Wallet EVM del usuario | Mantener las claves y solicitar confirmación explícita del usuario para firmar mensajes y transacciones. |
+| RPC de Polygon | Proporcionar acceso de lectura y envío a Polygon Amoy; en una fase separada, a Polygon PoS mainnet. No es fuente de custodia. |
+| Red Polygon | Validar y registrar transacciones firmadas por la wallet del usuario. |
+| Marketplace P2P externo | Facilitar, bajo sus propios términos y controles, la compraventa entre usuarios. QuillaCoin solo ofrece orientación/enlaces y no procesa el pago ni garantiza tarifas o medios disponibles. |
+| Servicio de notificaciones | Enviar avisos si se incorpora; no confirma por sí solo el estado final de una operación on-chain. |
+| Proveedor de IA | Generar respuestas informativas y señales de riesgo no vinculantes; no firma ni ejecuta operaciones. |
 
 ## Clasificación de actores
 
 | Tipo | Actores |
-|------|---------|
-| Usuarios humanos | Usuario en Perú, Administrador |
-| Sistemas externos | Pasarela de pagos, Proveedor custodial de criptomonedas, Red blockchain (integrada por el proveedor), Servicio de notificaciones, Proveedor de IA |
-
----
+|---|---|
+| Usuarios humanos | Usuario, Administrador |
+| Sistemas externos | Wallet EVM, RPC de Polygon, red Polygon, marketplace P2P, servicio de notificaciones y proveedor de IA opcional |
 
 ## Descripción breve por actor
 
-**Usuario.** Persona ubicada en Perú y registrada en la plataforma que consulta saldos, compra activos mediante medios locales disponibles, realiza transferencias internas, solicita retiros externos y revisa su historial.
+**Usuario.** Persona que controla su wallet y aprueba cada firma. QuillaCoin no puede recuperar claves, revertir transacciones confirmadas ni garantizar la recuperación de fondos enviados a una dirección equivocada.
 
-**Administrador.** Responsable de la operación de la plataforma, gestiona cuentas, supervisa transacciones y alertas, revisa y registra la resolución de señales de riesgo, y ajusta la configuración general del sistema.
+**Administrador.** Gestiona la cuenta de QuillaCoin y sus funciones operativas autorizadas. No tiene acceso a secretos de wallet ni capacidad para mover fondos del usuario.
 
-**Pasarela de pagos.** Servicio externo que procesa los pagos asociados a la compra de criptomonedas y devuelve el resultado de cada operación.
+**Wallet EVM.** Proveedor de firma del lado del usuario (por ejemplo, una extensión compatible). En la primera integración se valida firma EOA mediante `viem.verifyMessage`; wallets de contrato que requieran EIP-1271 quedan fuera hasta implementar y probar esa validación.
 
-**Proveedor custodial de criptomonedas.** Servicio externo que mantiene fondos agrupados y ofrece operaciones mediante API. Su selección y sus condiciones para el piloto en Perú están pendientes; los entornos de desarrollo y validación usan un adaptador simulado o el sandbox del proveedor.
+**RPC y red Polygon.** El RPC comunica al navegador con la red y puede ser sustituido por fallback. La red es la autoridad para el estado y la liquidación de las transacciones; no se asume disponibilidad ilimitada ni ausencia de tarifas.
 
-**Red blockchain.** Infraestructura que valida y registra las operaciones on-chain originadas por el proveedor al procesar retiros externos; no interviene en las transferencias internas de QuillaCoin.
-
-**Servicio de notificaciones.** Servicio externo que informa al usuario sobre el estado de sus compras, transferencias internas y retiros.
-
-**Proveedor de IA.** Servicio externo opcional seleccionado mediante un adaptador. Recibe solo el contexto mínimo permitido para responder al chat o evaluar señales de riesgo; su salida es no vinculante y no puede realizar operaciones financieras ni suspender cuentas.
-
----
+**Marketplace P2P externo.** Sitio de terceros al que el usuario puede acudir para negociar compra o venta en PEN. La cuenta, verificación, cotización, pagos y disputa se rigen fuera de QuillaCoin por el marketplace y el usuario.
 
 ## Nota
 
-Los proveedores externos definitivos se determinarán durante el diseño técnico, según la compatibilidad con las criptomonedas seleccionadas y las condiciones de integración.
+La conexión a una wallet, el envío de una transacción y una operación P2P son flujos distintos. No se debe presentar una wallet vinculada como prueba de identidad legal, ni un enlace P2P como compra integrada o recomendación financiera.

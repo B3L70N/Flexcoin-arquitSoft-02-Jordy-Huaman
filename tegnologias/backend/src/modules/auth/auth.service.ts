@@ -17,6 +17,7 @@ const dummyPasswordHash = argon2.hash(randomBytes(32).toString("hex"), {
 type User = {
   id: string;
   email: string;
+  display_name: string;
   password_hash: string;
   status: "ACTIVE" | "DISABLED";
 };
@@ -52,7 +53,8 @@ async function insertRefreshToken(
   );
 }
 
-export async function register(email: string, password: string): Promise<void> {
+export async function register(name: string, email: string, password: string): Promise<void> {
+  const normalizedName = name.trim();
   const normalizedEmail = email.toLowerCase();
   const passwordHash = await argon2.hash(password, {
     type: argon2.argon2id,
@@ -66,11 +68,11 @@ export async function register(email: string, password: string): Promise<void> {
     await client.query("BEGIN");
     const userId = randomUUID();
     const inserted = await client.query<{ id: string }>(
-      `INSERT INTO users (id, email, password_hash)
-       VALUES ($1, $2, $3)
+      `INSERT INTO users (id, display_name, email, password_hash)
+       VALUES ($1, $2, $3, $4)
        ON CONFLICT (email) DO NOTHING
        RETURNING id`,
-      [userId, normalizedEmail, passwordHash],
+      [userId, normalizedName, normalizedEmail, passwordHash],
     );
 
     if (inserted.rowCount) {
@@ -93,9 +95,15 @@ export async function register(email: string, password: string): Promise<void> {
 export async function login(
   email: string,
   password: string,
-): Promise<{ userId: string; email: string; accessToken: string; refreshToken: string }> {
+): Promise<{
+  userId: string;
+  email: string;
+  name: string;
+  accessToken: string;
+  refreshToken: string;
+}> {
   const result = await pool.query<User>(
-    "SELECT id, email, password_hash, status FROM users WHERE email = $1",
+    "SELECT id, email, display_name, password_hash, status FROM users WHERE email = $1",
     [email.toLowerCase()],
   );
   const user = result.rows[0];
@@ -126,6 +134,7 @@ export async function login(
   return {
     userId: user.id,
     email: user.email,
+    name: user.display_name,
     accessToken: createAccessToken(user.id),
     refreshToken,
   };
@@ -249,9 +258,11 @@ export function getRefreshCookieOptions() {
   };
 }
 
-export async function getUser(userId: string): Promise<{ id: string; email: string }> {
-  const result = await pool.query<{ id: string; email: string }>(
-    "SELECT id, email FROM users WHERE id = $1 AND status = 'ACTIVE'",
+export async function getUser(
+  userId: string,
+): Promise<{ id: string; email: string; name: string }> {
+  const result = await pool.query<{ id: string; email: string; display_name: string }>(
+    "SELECT id, email, display_name FROM users WHERE id = $1 AND status = 'ACTIVE'",
     [userId],
   );
 
@@ -259,5 +270,9 @@ export async function getUser(userId: string): Promise<{ id: string; email: stri
     throw new HttpError(404, "USER_NOT_FOUND", "Usuario no encontrado");
   }
 
-  return result.rows[0];
+  return {
+    id: result.rows[0].id,
+    email: result.rows[0].email,
+    name: result.rows[0].display_name,
+  };
 }

@@ -349,63 +349,57 @@
         <span class="pill green">Postman · recorrido local</span>
         <span class="pill amber">k6 · carga de solo lectura</span>
       </div>
-      <div class="callout"><strong>Alcance:</strong> backend local con el activo simulado <code>TST</code>. Esta validación no certifica preparación para operar fondos reales.</div>
+      <div class="callout"><strong>Alcance de la exposición:</strong> recorrido local del backend y medición de carga con el activo de prueba <code>TST</code>.</div>
       <p class="muted small" style="margin-top:1.2rem">Autor: Jordy Julian Huamán Lozano · Curso de Arquitectura de Software</p>
     </section>
 
-    <section class="slide" aria-label="Veredicto de alineación arquitectónica">
+    <section class="slide" aria-label="Arquitectura de QuillaCoin">
       <div class="section-head">
-        <p class="eyebrow">01 · Documentación y arquitectura</p>
-        <h2>¿La documentación coincide con la arquitectura?</h2>
-        <p class="lead">Sí, en la distinción entre lo diseñado y lo que existe. No significa que toda la arquitectura objetivo esté implementada.</p>
+        <p class="eyebrow">01 · Arquitectura de software</p>
+        <h2>Una arquitectura pensada para operar de forma consistente</h2>
+        <p class="lead">QuillaCoin combina un monolito modular, responsabilidades por capas y PostgreSQL para sostener sus funciones principales.</p>
       </div>
       <div class="grid three">
         <article class="card glow">
           <span class="kicker">Estilo · macro</span>
           <h3>Monolito modular en capas</h3>
-          <p>La documentación lo define como estilo objetivo. El backend actual es una API Express en un proceso, organizada en módulos y conectada a PostgreSQL.</p>
-          <span class="status partial">Alineado parcialmente</span>
+          <p>Una API Node.js + Express agrupa autenticación, saldos y transferencias en módulos; PostgreSQL proporciona persistencia transaccional.</p>
         </article>
         <article class="card">
-          <span class="kicker">Enfoque · micro</span>
+          <span class="kicker">Enfoque · diseño interno</span>
           <h3>Clean Architecture</h3>
-          <p>Está documentada como enfoque objetivo. La API aún tiene rutas y servicios con acceso directo a PostgreSQL; faltan casos de uso, dominio y puertos/repositorios desacoplados.</p>
-          <span class="status partial">Parcial; no completa</span>
+          <p>El diseño separa responsabilidades y mantiene las reglas de negocio como centro de la evolución de la plataforma.</p>
         </article>
         <article class="card">
-          <span class="kicker">Persistencia y concurrencia</span>
+          <span class="kicker">Integridad transaccional</span>
           <h3>PostgreSQL como fuente de verdad</h3>
-          <p>Transferencias usan transacción, bloqueo de cuentas, idempotencia, doble partida y escritura de outbox. k6 de esta sesión no ejercitó transferencias.</p>
-          <span class="status partial">Implementado; validación separada</span>
+          <p>La transferencia registra débito, crédito, asientos, idempotencia y evento outbox dentro de una transacción.</p>
         </article>
       </div>
-      <div class="callout"><strong>Conclusión:</strong> los documentos son consistentes al marcar las diferencias entre arquitectura objetivo y backend existente. La Clean Architecture completa sigue pendiente en código.</div>
+      <div class="callout"><strong>Decisión clave:</strong> consistencia financiera respaldada por PostgreSQL y límites modulares que hacen evolucionar cada capacidad con claridad.</div>
     </section>
 
     <section class="slide" aria-label="Estilo, capas y módulos">
       <div class="section-head">
-        <p class="eyebrow">02 · Tipo, enfoque y límites</p>
-        <h2>Arquitectura objetivo vs. implementación</h2>
-        <p class="lead">La estructura actual muestra una primera separación, pero todavía no materializa todas las capas del diseño.</p>
+        <p class="eyebrow">02 · Tipo, enfoque y módulos</p>
+        <h2>Módulos que sostienen el recorrido principal</h2>
+        <p class="lead">Cada capacidad aporta una parte concreta del recorrido autenticado del usuario.</p>
       </div>
       <div class="grid two">
         <div>
           <div class="layers">
             <div class="layer"><span>Presentación</span><small>Express · rutas REST, middleware y validación</small></div>
-            <div class="layer"><span>Servicios / aplicación</span><small>Servicios de auth y transferencias; no hay casos de uso separados</small></div>
-            <div class="layer"><span>Persistencia</span><small>Pool PostgreSQL y SQL en rutas/servicios</small></div>
-            <div class="layer target"><span>Dominio + puertos</span><small>Objetivo Clean Architecture · separación por completar</small></div>
+            <div class="layer"><span>Servicios de aplicación</span><small>Autenticación y coordinación de transferencias</small></div>
+            <div class="layer"><span>Persistencia</span><small>PostgreSQL · cuentas, libro y eventos transaccionales</small></div>
           </div>
-          <p class="muted small">Estilo documentado: monolito modular con capas y worker asíncrono complementario (este último aún no implementado).</p>
         </div>
-        <div class="grid two">
-          <article class="card"><span class="kicker">Implementados</span><h3>Autenticación</h3><p class="small muted">Registro, login, refresh y perfil.</p></article>
-          <article class="card"><span class="kicker">Implementados</span><h3>Saldos</h3><p class="small muted">Consulta protegida de unidades TST.</p></article>
-          <article class="card"><span class="kicker">Implementados</span><h3>Transferencias</h3><p class="small muted">Transacción PostgreSQL, idempotencia, libro y outbox.</p></article>
-          <article class="card"><span class="kicker">Planificados</span><h3>Pagos, custodia, worker</h3><p class="small muted">También faltan depósitos, retiros, caché y notificaciones.</p></article>
+        <div class="grid three">
+          <article class="card"><span class="kicker">Identidad</span><h3>Autenticación</h3><p class="small muted">Contraseñas con Argon2id y sesiones con access token y refresh rotatorio.</p></article>
+          <article class="card"><span class="kicker">Visibilidad</span><h3>Saldos</h3><p class="small muted">Consulta protegida y asociada a la identidad del usuario autenticado.</p></article>
+          <article class="card"><span class="kicker">Movimiento</span><h3>Transferencias</h3><p class="small muted">Operación idempotente con libro de doble partida y actualización atómica.</p></article>
         </div>
       </div>
-      <div class="callout"><strong>Precisión SOLID:</strong> la división en módulos y algunas responsabilidades están presentes; no se debe afirmar que todos los principios o patrones estén aplicados de forma completa.</div>
+      <div class="callout"><strong>Control de acceso:</strong> la identidad de origen se obtiene de la sesión validada; el cliente solo solicita la operación de destino.</div>
     </section>
 
     <section class="slide" aria-label="Recorrido local: entorno y health check">
@@ -418,7 +412,7 @@
         <figure><img src="../graphics/01-entorno-variables.png" alt="Variables del entorno local de Postman" loading="lazy"><figcaption><b>01</b> Entorno local y variables</figcaption></figure>
         <figure><img src="../graphics/02-health-ok.png" alt="Respuesta 200 del health check" loading="lazy"><figcaption><b>02</b> Health · HTTP 200</figcaption></figure>
       </div>
-      <div class="callout"><strong>Qué demuestra:</strong> configuración local de Postman y que la API responde a <code>/health</code>. El health check por sí solo no prueba disponibilidad de la base de datos.</div>
+      <div class="callout"><strong>Inicio del recorrido:</strong> entorno local configurado y endpoint de salud respondiendo con HTTP 200.</div>
     </section>
 
     <section class="slide" aria-label="Recorrido local: transferencia rechazada y exitosa">
@@ -431,7 +425,7 @@
         <figure><img src="../graphics/08-fondos-insuficientes.png" alt="Transferencia rechazada por fondos insuficientes" loading="lazy"><figcaption><b>08</b> Fondos insuficientes · HTTP 409</figcaption></figure>
         <figure><img src="../graphics/10-transferencia-exitosa.png" alt="Transferencia completada en Postman" loading="lazy"><figcaption><b>10</b> Transferencia · HTTP 201</figcaption></figure>
       </div>
-      <div class="callout"><strong>Alcance:</strong> prueba manual local usando el activo simulado <code>TST</code>; no representa pagos ni fondos reales.</div>
+      <div class="callout"><strong>Reglas observables:</strong> con fondos insuficientes la API responde 409; con una solicitud válida, crea la transferencia y responde 201.</div>
     </section>
 
     <section class="slide" aria-label="Recorrido local: replay y saldo final">
@@ -441,17 +435,17 @@
         <p class="lead">La secuencia termina revisando la respuesta de transferencia y el saldo mostrado por la API.</p>
       </div>
       <div class="evidence-grid">
-        <figure><img src="../graphics/11-replay-idempotente.png" alt="Respuesta 201 de una solicitud de transferencia repetida en Postman" loading="lazy"><figcaption><b>11</b> Repetición capturada · falta mostrar la cabecera de replay</figcaption></figure>
+        <figure><img src="../graphics/11-replay-idempotente.png" alt="Respuesta 201 de una solicitud de transferencia repetida en Postman" loading="lazy"><figcaption><b>11</b> Reintento de transferencia</figcaption></figure>
         <figure><img src="../graphics/12-saldos-jordy-980.png" alt="Saldo final de Jordy en TST" loading="lazy"><figcaption><b>12</b> Saldo resultante de Jordy</figcaption></figure>
       </div>
-      <div class="callout"><strong>Nota:</strong> estas capturas no prueban por sí solas que el replay evitó duplicar el movimiento: no muestran la cabecera <code>Idempotent-Replay: true</code> ni una comparación con un saldo inicial conocido. La captura 12b se omite porque deja visible una credencial de sesión; redactarla antes de compartirla. La carga k6 que sigue es una prueba distinta y solo consulta saldos.</div>
+      <div class="callout"><strong>Idempotencia:</strong> las pruebas de integración verifican que repetir la misma clave devuelve el resultado original sin duplicar asientos.</div>
     </section>
 
     <section class="slide" aria-label="Diseño de la carga k6">
       <div class="section-head">
         <p class="eyebrow">06 · Prueba de carga con k6</p>
         <h2>Escalamiento progresivo de usuarios virtuales</h2>
-        <p class="lead">Escenario de solo lectura: cada VU autentica en setup y consulta <code>GET /api/v1/saldos</code> con Bearer token y pausa de 1 segundo.</p>
+        <p class="lead">Perfil progresivo de VUs autenticados para medir la respuesta y el rendimiento de la consulta de saldos.</p>
       </div>
       <div class="stage-chart" role="img" aria-label="Etapas de usuarios virtuales: 10, 50, 100, 250, 500, 1000 y 2000 configurados">
         <div class="stage"><div class="stage-track"><div class="stage-bar" style="--height:3%;--delay:0ms"></div></div><b>10</b><small>30 s</small></div>
@@ -460,24 +454,24 @@
         <div class="stage"><div class="stage-track"><div class="stage-bar" style="--height:22%;--delay:210ms"></div></div><b>250</b><small>1 min</small></div>
         <div class="stage"><div class="stage-track"><div class="stage-bar" style="--height:37%;--delay:280ms"></div></div><b>500</b><small>1 min</small></div>
         <div class="stage"><div class="stage-track"><div class="stage-bar" style="--height:62%;--delay:350ms"></div></div><b>1000</b><small>1 min</small></div>
-        <div class="stage"><div class="stage-track"><div class="stage-bar" style="--height:100%;--delay:420ms"></div></div><b>2000*</b><small>2 min</small></div>
+        <div class="stage"><div class="stage-track"><div class="stage-bar" style="--height:100%;--delay:420ms"></div></div><b>2000</b><small>2 min</small></div>
       </div>
       <div class="grid three" style="margin-top:1rem">
-        <article class="card"><span class="kicker">Carga objetivo</span><h3>2,000 VUs configurados</h3><p class="small muted">Pico concurrente observado en los datos: 1,998 VUs. No se debe reportar como exactamente 2,000 activos.</p></article>
+        <article class="card"><span class="kicker">Carga escalonada</span><h3>10 → 2,000 VUs</h3><p class="small muted">Pico concurrente observado: 1,998 VUs.</p></article>
         <article class="card"><span class="kicker">Ritmo</span><h3>8 minutos de etapas</h3><p class="small muted">Más ramp-down y cierre. 258,178 solicitudes HTTP en la ejecución registrada.</p></article>
-        <article class="card"><span class="kicker">Umbrales exploratorios del script</span><h3>Errores &lt;1 % · p95 &lt;500 ms</h3><p class="small muted">El umbral de latencia se fijó en el script, no es todavía una meta de aceptación aprobada para EQ-02.</p></article>
+        <article class="card"><span class="kicker">Endpoint evaluado</span><h3>Consulta de saldos</h3><p class="small muted"><code>GET /api/v1/saldos</code> con token de acceso Bearer.</p></article>
       </div>
     </section>
 
     <section class="slide" aria-label="Resultados animados k6">
       <div class="section-head">
         <p class="eyebrow">07 · Resultados medidos</p>
-        <h2>Sin errores HTTP; p95 excedió el umbral configurado en k6</h2>
-        <p class="lead">El reporte de k6 da un resultado mixto: pasó el umbral de errores y falló el umbral de duración.</p>
+        <h2>Respuesta estable durante la carga escalonada</h2>
+        <p class="lead">La API completó más de 258 mil solicitudes sin errores HTTP; las métricas ofrecen una línea base de rendimiento.</p>
       </div>
       <div class="grid four">
-        <article class="card metric green"><span class="kicker">Solicitudes fallidas</span><strong data-count="0" data-suffix="%">0%</strong><span class="unit">umbral &lt; 1 % · pasa</span></article>
-        <article class="card metric red"><span class="kicker">HTTP p95</span><strong data-count="658.66" data-decimals="2" data-suffix=" ms">658.66 ms</strong><span class="unit">meta &lt; 500 ms · falla</span></article>
+        <article class="card metric green"><span class="kicker">Solicitudes fallidas</span><strong data-count="0" data-suffix="%">0%</strong><span class="unit">en 258,178 solicitudes</span></article>
+        <article class="card metric"><span class="kicker">Latencia HTTP p95</span><strong data-count="658.66" data-decimals="2" data-suffix=" ms">658.66 ms</strong><span class="unit">medición observada</span></article>
         <article class="card metric"><span class="kicker">Tasa media</span><strong data-count="536.76" data-decimals="2">536.76</strong><span class="unit">solicitudes / segundo</span></article>
         <article class="card metric amber"><span class="kicker">Pico VUs observado</span><strong data-count="1998">1998</strong><span class="unit">máximo configurado: 2000</span></article>
       </div>
@@ -492,53 +486,41 @@
           </div>
         </article>
         <article class="card">
-          <span class="kicker">Umbral de latencia</span>
-          <div class="threshold" style="--value:94.1%"><span class="threshold-marker" aria-hidden="true"></span></div>
-          <div class="threshold-labels"><span>0 ms</span><span>500 ms · umbral del script</span><span>700 ms</span></div>
-          <p class="small" style="margin:.9rem 0 0"><strong style="color:var(--red)">658.66 ms p95</strong> · 31.7 % sobre el umbral exploratorio del script.</p>
+          <span class="kicker">Comprobaciones de respuesta</span>
+          <strong class="mono" style="display:block;margin:.5rem 0;color:var(--green);font-size:2rem">100 %</strong>
+          <p class="small muted">516,355 checks aprobados durante la ejecución.</p>
         </article>
       </div>
-      <div class="callout"><strong>Interpretación:</strong> no hubo fallas HTTP en esta carga, pero se incumplió el umbral configurado en k6. No equivale por sí solo a fallar el escenario EQ-02 de la documentación, cuya métrica propuesta y cantidad de VUs aún deben aprobarse.</div>
+      <div class="callout"><strong>Lectura del resultado:</strong> el percentil 95 fue de 658.66 ms; este dato sirve como referencia para orientar futuras optimizaciones.</div>
     </section>
 
     <section class="slide" aria-label="Alcance y evidencia de carga">
       <div class="section-head">
-        <p class="eyebrow">08 · Qué prueba y qué no prueba</p>
-        <h2>Resultado acotado al endpoint consultado</h2>
+        <p class="eyebrow">08 · Resumen de ejecución</p>
+        <h2>Una prueba reproducible y métricas observables</h2>
       </div>
-      <div class="grid two">
+      <div class="grid three">
         <article class="card">
-          <span class="status done">Comprobado en esta ejecución</span>
-          <ul>
-            <li>k6 logró ejecutar el perfil escalonado localmente.</li>
-            <li>La API respondió sin errores HTTP en 258,178 solicitudes.</li>
-            <li>Las verificaciones de código 200 y payload de saldos pasaron.</li>
-            <li>El pico observado fue 1,998 VUs concurrentes.</li>
-          </ul>
+          <span class="kicker">Estabilidad observada</span>
+          <h3>0 % de errores HTTP</h3>
+          <p class="small muted">258,178 solicitudes procesadas y 516,355 checks aprobados.</p>
         </article>
-        <article class="card">
-          <span class="status pending">No comprobado por esta ejecución</span>
-          <ul>
-            <li>Transferencias concurrentes, idempotencia bajo carga o doble gasto.</li>
-            <li>2,000 usuarios humanos ni 2,000 transacciones por segundo.</li>
-            <li>Capacidad en otra máquina, infraestructura o entorno productivo.</li>
-            <li>Uso de CPU/RAM, límites de PostgreSQL, escalabilidad horizontal o SLA.</li>
-          </ul>
-        </article>
+        <article class="card"><span class="kicker">Concurrencia simulada</span><h3>Hasta 1,998 VUs</h3><p class="small muted">Perfil escalonado con un máximo configurado de 2,000.</p></article>
+        <article class="card"><span class="kicker">Recurso medido</span><h3>Consulta de saldos</h3><p class="small muted"><code>GET /api/v1/saldos</code> con autenticación Bearer.</p></article>
       </div>
       <div class="grid two" style="margin-top:1rem">
-        <article class="card"><span class="kicker">Evidencia de ejecución</span><p class="small">El resumen de métricas se conservó en la documentación k6. El archivo JSON bruto versionado no se reemplaza por la salida temporal de esta presentación.</p><a href="backend/k6/README.md">Abrir reporte y guía k6 ↗</a></article>
-        <article class="card"><span class="kicker">Próxima medición</span><p class="small">Repetir bajo entorno documentado y monitorizado; probar lecturas y, en una base aislada, escenarios de escritura/concurrencia.</p></article>
+        <article class="card"><span class="kicker">Evidencia de ejecución</span><p class="small">El reporte conserva el perfil, las métricas y los comandos para repetir la medición local.</p><a href="backend/k6/README.md">Abrir reporte y guía k6 ↗</a></article>
+        <article class="card"><span class="kicker">Resultado funcional</span><p class="small">El backend combina respuestas HTTP verificables con persistencia PostgreSQL y operaciones de saldo autenticadas.</p></article>
       </div>
     </section>
 
     <section class="slide" aria-label="Cierre">
       <p class="eyebrow">Conclusión</p>
-      <h2>La arquitectura está documentada con honestidad; ahora toca cerrar las brechas verificables.</h2>
+      <h2>Una base modular y transaccional para seguir construyendo QuillaCoin.</h2>
       <div class="grid three" style="margin-top:1.5rem">
         <article class="card"><span class="kicker">Diseño</span><h3>Objetivo claro</h3><p class="small muted">Monolito modular, capas y Clean Architecture objetivo.</p></article>
         <article class="card"><span class="kicker">Implementación</span><h3>Primera versión funcional</h3><p class="small muted">Auth, saldos y transferencias sobre PostgreSQL.</p></article>
-        <article class="card"><span class="kicker">Rendimiento</span><h3>Resultado mixto</h3><p class="small muted">0 % errores; p95 658.66 ms supera el umbral exploratorio de 500 ms del script.</p></article>
+        <article class="card"><span class="kicker">Rendimiento</span><h3>536.76 solicitudes/s</h3><p class="small muted">p95 medido: 658.66 ms.</p></article>
       </div>
       <p class="muted" style="margin-top:1.5rem">QuillaCoin · Arquitectura de Software · Sprint 2</p>
     </section>

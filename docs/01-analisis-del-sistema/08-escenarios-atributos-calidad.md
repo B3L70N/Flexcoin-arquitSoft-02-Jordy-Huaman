@@ -1,6 +1,6 @@
 # Escenarios de atributos de calidad de QuillaCoin
 
-## EQ-01. Consistencia: transferencias concurrentes
+## EQ-01. Consistencia: transferencias concurrentes del demo `TST`
 
 | Elemento | Descripción |
 |---|---|
@@ -8,12 +8,12 @@
 | **Fuente** | Usuario |
 | **Estímulo** | Varias transferencias intentan modificar simultáneamente un mismo saldo. |
 | **Condición** | El sistema opera normalmente con datos representativos. |
-| **Respuesta esperada** | El libro registra atómicamente el débito y el crédito de cada transferencia interna, rechaza operaciones sin fondos suficientes y evita duplicaciones. El proveedor no participa en este flujo. |
+| **Respuesta esperada** | El ledger demo `TST` registra atómicamente débito y crédito, rechaza fondos insuficientes y evita duplicaciones. Este escenario no describe una transferencia USDC; el usuario firma operaciones reales en su wallet. |
 | **Medida** | El 100 % de las solicitudes concurrentes de prueba mantiene el libro balanceado, sin sobregiros, movimientos duplicados ni transferencias parcialmente registradas. |
 | **Verificación** | Ejecutar pruebas concurrentes en PostgreSQL aislado con datos no productivos; comprobar el balance del libro, la unicidad de solicitudes y los saldos resultantes. |
 | **Estado** | Pendiente de definir la carga y ejecutar la validación con PostgreSQL. |
 
-En contraste, los retiros externos son operaciones separadas: se registran con estados y solo se concilian con el proveedor cuando este informa su resultado.
+Las transacciones USDC son distintas: la wallet del usuario las firma y Polygon determina su estado; no forman parte de esta prueba PostgreSQL.
 
 ## EQ-02. Rendimiento: consulta de saldos y transferencias
 
@@ -73,7 +73,7 @@ En contraste, los retiros externos son operaciones separadas: se registran con e
 |---|---|
 | **Atributo de calidad** | Mantenibilidad |
 | **Fuente** | Equipo de desarrollo |
-| **Estímulo** | Se modifica una regla de negocio o se necesita sustituir el proveedor de criptomonedas. |
+| **Estímulo** | Se modifica la vinculación de wallets, la configuración RPC o una regla del ledger demo `TST`. |
 | **Condición** | El sistema está organizado en módulos y dispone de pruebas para las funciones afectadas. |
 | **Respuesta esperada** | El cambio se concentra en el módulo responsable sin afectar funciones no relacionadas. |
 | **Medida** | Las pruebas del módulo modificado y las pruebas de regresión acordadas deben aprobarse. Las dependencias entre módulos deben respetar las reglas de arquitectura establecidas. |
@@ -85,8 +85,8 @@ En contraste, los retiros externos son operaciones separadas: se registran con e
 | Elemento | Descripción |
 |---|---|
 | **Atributo de calidad** | Resiliencia asíncrona y consistencia |
-| **Fuente** | Usuario que realiza una transferencia; cola, worker o proveedor de IA indisponible |
-| **Estímulo** | Se confirma una transferencia mientras el transporte de eventos o el proveedor de IA está lento o no disponible. |
+| **Fuente** | Usuario que realiza una transferencia demo `TST`; cola, worker o proveedor de IA indisponible |
+| **Estímulo** | Se confirma una transferencia `TST` mientras el transporte de eventos o el proveedor de IA está lento o no disponible. |
 | **Condición** | El almacenamiento autoritativo está operativo; el análisis externo puede fallar. |
 | **Respuesta esperada** | El débito y crédito se confirman atómicamente y el evento queda en el outbox dentro de la misma transacción. El análisis se reintenta después sin duplicar movimientos ni resultados; nunca se espera al modelo para responder la transferencia. |
 | **Medida** | 100 % de transferencias confirmadas en la prueba tienen un evento persistido; el 100 % de eventos reintentados conserva un único resultado lógico. **Objetivo de demora de procesamiento por definir y validar.** |

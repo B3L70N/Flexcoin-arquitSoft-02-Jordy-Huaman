@@ -1,0 +1,198 @@
+openapi: 3.0.3
+info:
+  title: QuillaCoin REST API
+  version: 1.0.0
+  description: >-
+    API del MVP no custodial. Polygon mantiene la autoridad sobre activos on-chain;
+    el backend conserva cuentas, TST de demostración y metadatos. Nunca recibe claves privadas.
+servers:
+  - url: /
+tags:
+  - { name: Auth }
+  - { name: Saldos y transferencias TST }
+  - { name: Wallets }
+  - { name: Saved addresses }
+  - { name: On-chain transactions }
+  - { name: Notifications }
+  - { name: Assistant }
+paths:
+  /health:
+    get:
+      tags: [Auth]
+      summary: Estado de proceso
+      responses: {'200': {description: Proceso disponible}}
+  /ready:
+    get:
+      tags: [Auth]
+      summary: Preparación con PostgreSQL
+      responses: {'200': {description: Base de datos disponible}, '500': {description: Dependencia no disponible}}
+  /api/v1/auth/register:
+    post:
+      tags: [Auth]
+      summary: Registrar cuenta
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [name, email, password], properties: {name: {type: string, minLength: 1, maxLength: 80}, email: {type: string, format: email}, password: {type: string, minLength: 12, maxLength: 128}}}
+      responses: {'202': {description: Solicitud aceptada}, '400': {$ref: '#/components/responses/BadRequest'}, '429': {$ref: '#/components/responses/RateLimited'}}
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Iniciar sesión y emitir access token y cookie refresh
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [email, password], properties: {email: {type: string, format: email}, password: {type: string, minLength: 12, maxLength: 128}}}
+      responses:
+        '200':
+          description: Sesión iniciada
+          headers: {Set-Cookie: {schema: {type: string}, description: Cookie HttpOnly refresh_token}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Session'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /api/v1/auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotar refresh token
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      responses: {'200': {description: Nuevo access token y cookie refresh rotada, content: {application/json: {schema: {$ref: '#/components/schemas/AccessToken'}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}}
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Cerrar sesión y revocar refresh token
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      responses: {'204': {description: Sesión cerrada}, '403': {$ref: '#/components/responses/Forbidden'}}
+  /api/v1/auth/me:
+    get:
+      tags: [Auth]
+      security: [{bearerAuth: []}]
+      summary: Consultar perfil autenticado
+      responses: {'200': {description: Perfil, content: {application/json: {schema: {type: object, properties: {user: {$ref: '#/components/schemas/User'}}}}}}, '401': {$ref: '#/components/responses/Unauthorized'}}
+  /api/v1/saldos:
+    get:
+      tags: [Saldos y transferencias TST]
+      security: [{bearerAuth: []}]
+      summary: Consultar saldos del ledger de demostración
+      responses: {'200': {description: Saldos simulados, content: {application/json: {schema: {type: object, properties: {balances: {type: array, items: {$ref: '#/components/schemas/Balance'}}}}}}}, '401': {$ref: '#/components/responses/Unauthorized'}}
+  /api/v1/transferencias:
+    post:
+      tags: [Saldos y transferencias TST]
+      security: [{bearerAuth: []}]
+      summary: Crear transferencia simulada TST idempotente
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [destinoId, activo, montoUnidades], properties: {destinoId: {type: string, format: uuid}, activo: {type: string, example: TST}, montoUnidades: {type: string, pattern: '^[0-9]{1,38}$'}}}
+      responses: {'201': {description: Transferencia creada}, '200': {description: Repetición idempotente}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}}
+  /api/v1/wallets:
+    get:
+      tags: [Wallets]
+      security: [{bearerAuth: []}]
+      summary: Listar wallets vinculadas
+      responses: {'200': {description: Wallets del usuario autenticado, content: {application/json: {schema: {type: object, properties: {wallets: {type: array, items: {$ref: '#/components/schemas/Wallet'}}}}}}}, '401': {$ref: '#/components/responses/Unauthorized'}}
+  /api/v1/wallets/nonce:
+    post:
+      tags: [Wallets]
+      security: [{bearerAuth: []}]
+      summary: Crear desafío de vinculación
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [address, chainId], properties: {address: {$ref: '#/components/schemas/Address'}, chainId: {type: integer, enum: [137, 80002]}}}}}}
+      responses: {'201': {description: Desafío firmado por el usuario, content: {application/json: {schema: {$ref: '#/components/schemas/WalletChallenge'}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}}
+  /api/v1/wallets/verify:
+    post:
+      tags: [Wallets]
+      security: [{bearerAuth: []}]
+      summary: Verificar firma y vincular wallet
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [challengeId, signature], properties: {challengeId: {type: string, format: uuid}, signature: {type: string, pattern: '^0x[0-9a-fA-F]{130}$'}}}}}}
+      responses: {'201': {description: Wallet vinculada, content: {application/json: {schema: {type: object, properties: {wallet: {$ref: '#/components/schemas/Wallet'}}}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '409': {description: Desafío consumido o wallet ya vinculada}}
+  /api/v1/saved-addresses:
+    get:
+      tags: [Saved addresses]
+      security: [{bearerAuth: []}]
+      summary: Listar direcciones guardadas
+      parameters: [{name: chainId, in: query, required: false, schema: {type: integer, enum: [137, 80002]}}]
+      responses: {'200': {description: Direcciones del usuario, content: {application/json: {schema: {type: object, properties: {addresses: {type: array, items: {$ref: '#/components/schemas/SavedAddress'}}}}}}}}
+    post:
+      tags: [Saved addresses]
+      security: [{bearerAuth: []}]
+      summary: Guardar dirección pública
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [label, address, chainId], properties: {label: {type: string, minLength: 1, maxLength: 60}, address: {$ref: '#/components/schemas/Address'}, chainId: {type: integer, enum: [137, 80002]}}}}}}
+      responses: {'201': {description: Dirección guardada, content: {application/json: {schema: {type: object, properties: {address: {$ref: '#/components/schemas/SavedAddress'}}}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}}
+  /api/v1/saved-addresses/{id}:
+    delete:
+      tags: [Saved addresses]
+      security: [{bearerAuth: []}]
+      summary: Eliminar dirección propia
+      parameters: [{$ref: '#/components/parameters/UuidPath'}]
+      responses: {'204': {description: Eliminada}, '401': {$ref: '#/components/responses/Unauthorized'}, '404': {description: No existe para el usuario}}
+  /api/v1/onchain-transactions:
+    get:
+      tags: [On-chain transactions]
+      security: [{bearerAuth: []}]
+      summary: Listar metadatos de transacciones observadas
+      parameters:
+        - {name: chainId, in: query, schema: {type: integer, enum: [137, 80002]}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses: {'200': {description: Historial; los estados son observaciones informadas por cliente/RPC, content: {application/json: {schema: {type: object, properties: {transactions: {type: array, items: {$ref: '#/components/schemas/OnchainTransaction'}}}}}}}}
+    post:
+      tags: [On-chain transactions]
+      security: [{bearerAuth: []}]
+      summary: Registrar o actualizar metadatos de transacción observada
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [chainId, txHash, direction, tokenContract, fromAddress, toAddress, amountBaseUnits, decimals, status], properties: {chainId: {type: integer, enum: [137, 80002]}, txHash: {type: string, pattern: '^0x[0-9a-fA-F]{64}$'}, direction: {type: string, enum: [send, receive]}, tokenContract: {$ref: '#/components/schemas/Address'}, fromAddress: {$ref: '#/components/schemas/Address'}, toAddress: {$ref: '#/components/schemas/Address'}, amountBaseUnits: {type: string, pattern: '^[0-9]+$'}, decimals: {type: integer, minimum: 0, maximum: 36}, status: {type: string, enum: [pending, confirmed, failed]}}}
+      responses: {'201': {description: Metadato creado, content: {application/json: {schema: {type: object, properties: {transaction: {$ref: '#/components/schemas/OnchainTransaction'}}}}}}, '200': {description: Registro idempotente actualizado, content: {application/json: {schema: {type: object, properties: {transaction: {$ref: '#/components/schemas/OnchainTransaction'}}}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}}
+  /api/v1/notifications:
+    get:
+      tags: [Notifications]
+      security: [{bearerAuth: []}]
+      summary: Listar notificaciones propias
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+        - {name: unreadOnly, in: query, schema: {type: boolean, default: false}}
+      responses: {'200': {description: Notificaciones y contador no leídas, content: {application/json: {schema: {$ref: '#/components/schemas/NotificationsResult'}}}}}
+  /api/v1/notifications/{id}/read:
+    patch:
+      tags: [Notifications]
+      security: [{bearerAuth: []}]
+      summary: Marcar notificación propia como leída
+      parameters: [{$ref: '#/components/parameters/UuidPath'}]
+      responses: {'204': {description: Marcada como leída}, '401': {$ref: '#/components/responses/Unauthorized'}}
+  /api/v1/asistente/mensajes:
+    post:
+      tags: [Assistant]
+      security: [{bearerAuth: []}]
+      summary: Consultar asistente informativo
+      description: Limitado a 12 solicitudes por minuto. No consulta cuentas ni firma. Admite solo wallets Web3 inyectadas en navegador y no usa WalletConnect por QR externo; se requiere POL para gas en Polygon PoS.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [mensaje], properties: {mensaje: {type: string, minLength: 1, maxLength: 2000}}}}}}
+      responses: {'200': {description: Respuesta informativa, content: {application/json: {schema: {$ref: '#/components/schemas/AssistantResult'}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '429': {$ref: '#/components/responses/RateLimited'}, '503': {description: Proveedor no disponible}}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    Origin: {name: Origin, in: header, required: true, schema: {type: string, format: uri}, description: Debe coincidir con APP_ORIGIN}
+    IdempotencyKey: {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 8, maxLength: 128}}
+    UuidPath: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+  responses:
+    BadRequest: {description: Solicitud inválida, content: {application/json: {schema: {$ref: '#/components/schemas/ApiError'}}}}
+    Unauthorized: {description: Credenciales ausentes o inválidas, content: {application/json: {schema: {$ref: '#/components/schemas/ApiError'}}}}
+    Forbidden: {description: Origen no permitido, content: {application/json: {schema: {$ref: '#/components/schemas/ApiError'}}}}
+    RateLimited: {description: Límite de solicitudes alcanzado, content: {application/json: {schema: {$ref: '#/components/schemas/ApiError'}}}}
+  schemas:
+    Address: {type: string, pattern: '^0x[a-fA-F0-9]{40}$'}
+    User: {type: object, properties: {id: {type: string, format: uuid}, name: {type: string}, email: {type: string, format: email}}}
+    Session: {type: object, properties: {accessToken: {type: string}, tokenType: {type: string, example: Bearer}, expiresIn: {type: integer, example: 900}, user: {$ref: '#/components/schemas/User'}}}
+    AccessToken: {type: object, properties: {accessToken: {type: string}, tokenType: {type: string, example: Bearer}, expiresIn: {type: integer, example: 900}}}
+    Balance: {type: object, properties: {asset: {type: string}, name: {type: string}, decimals: {type: integer}, availableUnits: {type: string}}}
+    Wallet: {type: object, properties: {id: {type: string, format: uuid}, address: {$ref: '#/components/schemas/Address'}, chainId: {type: integer}, createdAt: {type: string, format: date-time}}}
+    WalletChallenge: {type: object, properties: {challengeId: {type: string, format: uuid}, message: {type: string}, expiresAt: {type: string, format: date-time}}}
+    SavedAddress: {type: object, properties: {id: {type: string, format: uuid}, label: {type: string}, address: {$ref: '#/components/schemas/Address'}, chainId: {type: integer}, createdAt: {type: string, format: date-time}}}
+    OnchainTransaction: {type: object, properties: {id: {type: string, format: uuid}, chainId: {type: integer}, txHash: {type: string}, direction: {type: string, enum: [send, receive]}, tokenContract: {$ref: '#/components/schemas/Address'}, fromAddress: {$ref: '#/components/schemas/Address'}, toAddress: {$ref: '#/components/schemas/Address'}, amountBaseUnits: {type: string}, decimals: {type: integer}, status: {type: string, enum: [pending, confirmed, failed]}, createdAt: {type: string, format: date-time}}}
+    NotificationsResult: {type: object, properties: {notifications: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, type: {type: string, enum: [TRANSACTION_STATUS, RISK_ADVISORY]}, title: {type: string}, body: {type: string}, data: {type: object}, createdAt: {type: string, format: date-time}, readAt: {type: string, format: date-time, nullable: true}}}}, unreadCount: {type: integer}}}
+    AssistantResult: {type: object, properties: {requestId: {type: string, format: uuid}, respuesta: {type: string}}}
+    ApiError: {type: object, properties: {error: {type: object, properties: {code: {type: string}, message: {type: string}}}}}

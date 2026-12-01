@@ -34,6 +34,15 @@ describe("API HTTP behavior", () => {
     await request(server).get("/health").expect(200, { status: "ok" });
   });
 
+  it("serves Swagger UI and the OpenAPI contract", async () => {
+    await request(server).get("/api/docs").expect(200).expect("Content-Type", /html/);
+    await request(server)
+      .get("/api/docs/openapi.yaml")
+      .expect(200)
+      .expect("Content-Type", /yaml/)
+      .expect(({ text }) => expect(text).toContain("openapi: 3.0.3"));
+  });
+
   it("rejects protected API requests without a bearer token", async () => {
     await request(server)
       .get("/api/v1/saldos")
@@ -41,6 +50,14 @@ describe("API HTTP behavior", () => {
       .expect(({ body }) => {
         expect(body.error.code).toBe("UNAUTHENTICATED");
       });
+  });
+
+  it("requires a bearer token for notifications and assistant requests", async () => {
+    await request(server).get("/api/v1/notifications").expect(401);
+    await request(server)
+      .post("/api/v1/asistente/mensajes")
+      .send({ mensaje: "¿Cómo funciona QuillaCoin?" })
+      .expect(401);
   });
 
   it("rejects cookie-authenticated requests from an untrusted origin", async () => {

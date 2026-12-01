@@ -4,7 +4,7 @@ import { config } from "../../config.js";
 import { authenticate } from "../../shared/authenticate.js";
 import { HttpError } from "../../shared/http-error.js";
 import { parseBody } from "../../shared/validation.js";
-import { credentialsSchema } from "./auth.schemas.js";
+import { credentialsSchema, registrationSchema } from "./auth.schemas.js";
 import {
   getRefreshCookieOptions,
   getUser,
@@ -37,8 +37,8 @@ function requireAllowedOrigin(request: import("express").Request): void {
 }
 
 authRouter.post("/register", registerLimiter, async (request, response) => {
-  const input = parseBody(credentialsSchema, request.body);
-  await register(input.email, input.password);
+  const input = parseBody(registrationSchema, request.body);
+  await register(input.name, input.email, input.password);
   response.status(202).json({
     message: "Si el correo está disponible, la cuenta quedó registrada; inicia sesión para continuar.",
   });
@@ -52,7 +52,7 @@ authRouter.post("/login", loginLimiter, async (request, response) => {
     accessToken: session.accessToken,
     tokenType: "Bearer",
     expiresIn: 900,
-    user: { id: session.userId, email: session.email },
+    user: { id: session.userId, email: session.email, name: session.name },
   });
 });
 

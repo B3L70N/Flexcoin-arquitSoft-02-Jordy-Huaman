@@ -1,79 +1,59 @@
-#  Requisitos funcionales
+# Requisitos funcionales
 
 ## Objetivo
 
-Identificar las funcionalidades que el sistema debe proporcionar a partir de las historias de usuario definidas.
+Definir las capacidades requeridas para la interfaz no custodial de QuillaCoin. El activo simulado `TST` se conserva como flujo de demostración separado.
 
----
-
-## Listado de requisitos funcionales
+## Requisitos
 
 | ID | Requisito funcional |
-|----|---------------------|
-| RF01 | El sistema debe permitir registrar usuarios e iniciar sesión con correo y contraseña; guardar contraseñas con hash Argon2id, emitir JWT de acceso de vida corta y renovar la sesión mediante refresh token rotatorio en cookie protegida. |
-| RF02 | El sistema debe permitir consultar los saldos disponibles de criptomonedas asociados a la cuenta del usuario. |
-| RF03 | El sistema debe permitir iniciar operaciones de compra de criptomonedas mediante una pasarela de pagos integrada. |
-| RF04 | El sistema debe permitir acreditar criptomonedas en la cuenta del usuario tras confirmar el resultado de la compra. |
-| RF05 | El sistema debe permitir transferir activos entre usuarios activos mediante un débito y un crédito internos del libro de saldos, sin comisión inicial, auto-transferencia, proveedor custodial ni transacción blockchain. |
-| RF06 | El sistema debe aplicar atómicamente los movimientos del libro de doble partida y la actualización de saldos, controlar la concurrencia y soportar idempotencia, evitando sobregiros, duplicaciones y saldos inconsistentes. |
-| RF07 | El sistema debe permitir consultar el historial de operaciones y sus respectivos estados. |
-| RF08 | El sistema debe permitir registrar, actualizar y desactivar cuentas de usuario mediante las funciones administrativas autorizadas. |
-| RF09 | El sistema debe permitir consultar los registros de las operaciones realizadas para su supervisión administrativa. |
-| RF10 | El sistema debe permitir enviar notificaciones sobre el estado de las compras, transferencias internas y retiros realizados. |
-| RF11 | El sistema debe permitir solicitar retiros idempotentes a direcciones externas compatibles a través del proveedor custodial y consultar sus estados hasta conocer el resultado. |
-| RF12 | El sistema debe registrar y consultar depósitos externos y sus confirmaciones mediante el proveedor custodial; los entornos de desarrollo y validación usarán sandbox o simuladores, y el piloto productivo dependerá de la integración y reconciliación con el proveedor seleccionado. |
-| RF13 | El sistema debe ofrecer un chat de asistencia que responda preguntas sobre el uso de QuillaCoin y, previa autenticación, consulte únicamente la información operativa a la que el usuario tenga permiso. El chat no ejecuta compras, transferencias, retiros ni cambios de seguridad. |
-| RF14 | Al confirmar una transferencia interna, el sistema debe registrar un evento durable en la misma transacción del libro mediante un outbox, para que el análisis posterior no dependa de una publicación en memoria. |
-| RF15 | Un worker asíncrono debe analizar eventos financieros durables —inicialmente, transferencias internas— mediante reglas y/o un proveedor de IA, y generar una alerta o evaluación de riesgo no vinculante para revisión; su indisponibilidad no debe revertir ni retrasar una transferencia ya confirmada. |
-| RF16 | El sistema debe permitir al personal administrador autorizado revisar, clasificar y registrar la resolución de alertas de riesgo. Cualquier restricción de cuenta debe ejecutarse mediante el flujo administrativo existente, con autorización y auditoría, no por decisión autónoma del modelo. |
+|---|---|
+| RF01 | El sistema debe registrar usuarios e iniciar sesión con correo y contraseña, usando Argon2id, JWT de acceso de vida corta y refresh token rotatorio en cookie protegida. |
+| RF02 | El backend debe permitir que un usuario autenticado solicite un desafío de vinculación ligado a su identidad, wallet, red, dominio y expiración. |
+| RF03 | El backend debe verificar la firma del desafío, consumirlo una sola vez y vincular la dirección al usuario JWT sin aceptar un ID de usuario del cliente ni almacenar claves privadas. |
+| RF04 | El sistema debe listar las wallets vinculadas al usuario autenticado y evitar que una dirección de una misma red quede vinculada a otra cuenta. |
+| RF05 | El frontend debe permitir conectar una wallet externa y mostrar la dirección pública para recibir, sin registrar un depósito en un libro interno. |
+| RF06 | El frontend debe leer el saldo USDC desde el contrato de la red activa y mostrar claramente la red; la lectura no debe confundirse con el saldo legado `TST`. |
+| RF07 | El frontend debe preparar envíos USDC para que la wallet del usuario muestre y firme la transacción. QuillaCoin no debe custodiar claves, firmar ni prometer reversión de transacciones. |
+| RF08 | El sistema debe permitir guardar direcciones públicas con etiquetas, restringidas al usuario y red correspondiente. |
+| RF09 | El sistema debe mostrar transacciones on-chain e indicar red, hash, monto y estado observado, sin tratar metadatos locales como autoridad de liquidación. |
+| RF10 | El sistema puede presentar enlaces o instrucciones a marketplaces P2P de terceros. La negociación, pagos PEN, custodia, tarifas, verificación y disputas ocurren fuera de QuillaCoin. |
+| RF11 | El flujo legado `TST` puede consultar saldos y ejecutar transferencias simuladas en entornos aislados; no representa USDC ni habilita fondos reales. |
+| RF12 | El backend debe aplicar autenticación, autorización, límites de solicitud y validación de entrada a las funciones privadas. |
+| RF13 | El sistema puede enviar notificaciones sobre cambios de estado; una notificación no sustituye la confirmación on-chain. |
+| RF14 | El asistente responde consultas acotadas sin firmar ni ejecutar transacciones ni cambios de seguridad. |
+| RF15 | El análisis asíncrono puede generar señales no vinculantes; la IA no bloquea wallets ni mueve fondos. |
 
----
+RF13, RF14 y RF15 se implementan como capacidades informativas. El worker usa el outbox existente; sus alertas no toman decisiones ni reemplazan la confirmación de Polygon.
 
-## Relación entre historias de usuario y requisitos funcionales
+## Relación con historias
 
-| Historia de usuario | Requisitos funcionales relacionados |
-|---------------------|-------------------------------------|
-| HU01 (Registro e inicio de sesión) | RF01 |
-| HU02 (Consultar saldo) | RF02 |
-| HU03 (Comprar criptomonedas) | RF03, RF04 |
-| HU04 (Transferir criptomonedas) | RF05, RF06, RF14 |
-| HU05 (Consultar historial) | RF07 |
-| HU06 (Gestionar cuentas de usuarios) | RF08 |
-| HU07 (Supervisar operaciones) | RF09 |
-| HU08 (Recibir notificaciones) | RF10 |
-| HU09 (Retirar criptomonedas) | RF11 |
-| HU10 (Consultar depósitos) | RF12 |
-| HU11 (Consultar al asistente) | RF13 |
-| HU12 (Revisar alertas de riesgo) | RF15, RF16 |
-
----
-
-## Clasificación por módulo funcional
-
-| Módulo | Requisitos asociados |
-|--------|----------------------|
-| Autenticación y cuentas | RF01, RF08 |
-| Gestión de saldos | RF02, RF04, RF06 |
-| Compra de criptomonedas | RF03, RF04 |
-| Transferencias | RF05, RF06 |
-| Historial y supervisión | RF07, RF09 |
-| Notificaciones | RF10 |
-| Retiros | RF11 |
-| Depósitos | RF12 |
-| Asistencia conversacional | RF13 |
-| Outbox y análisis de riesgo | RF14, RF15 |
-| Revisión administrativa de alertas | RF16 |
+| Historia | Requisitos |
+|---|---|
+| HU01 | RF01 |
+| HU02 | RF02–RF04 |
+| HU03 | RF06 |
+| HU04 | RF05 |
+| HU05 | RF07 |
+| HU06 | RF08 |
+| HU07 | RF09 |
+| HU08 | RF10 |
+| HU09 | RF12 |
+| HU10 | RF11 |
+| HU11–HU12 | RF14–RF15 |
 
 ## Estado en el backend actual
 
-Estos requisitos describen el producto objetivo. El estado de la implementación ubicada en `tegnologias/backend/` es:
-
-| Requisitos | Estado actual |
+| Requisitos | Estado |
 |---|---|
-| RF01 | Parcialmente implementado: registro, login, refresh rotatorio, logout y consulta de perfil; faltan controles y flujos de cuenta necesarios para producción. |
-| RF02 | Implementado para cuentas existentes y el activo local `TST`. |
-| RF05–RF06 | Transferencia interna implementada contra PostgreSQL con idempotencia, doble partida, actualización transaccional de saldos y outbox; faltan integración/concurrencia verificadas contra una instancia PostgreSQL y conciliación operativa. |
-| RF14 | Escritura del evento outbox incluida en la transacción; no hay worker que lo consuma. |
-| RF03–RF04, RF07–RF13, RF15–RF16 | No implementados en el backend actual. |
+| RF01 | Parcial: registro, login, refresh rotatorio, logout y perfil disponibles; faltan controles de producción. |
+| RF02–RF04 | Implementados y probados con PostgreSQL `_test`: nonce autenticado, verificación `viem.verifyMessage`, consumo único, vínculo y listado de wallet. |
+| RF05–RF09 | Implementados en el frontend para conexión, recepción, lectura de saldos, envío firmado, direcciones guardadas e historial. Se reportan pruebas en Amoy y lectura de saldo mainnet. El backend no verifica independientemente recibos on-chain. |
+| RF10 | Enlaces a marketplaces P2P externos disponibles. La operación ocurre fuera de QuillaCoin. |
+| RF11 | Implementado únicamente para el activo local simulado `TST`. |
+| RF12 | Implementado parcialmente; se requieren controles adicionales antes de un piloto productivo. |
+| RF13 | Implementado: avisos en la aplicación, consulta autenticada y marcado como leído. El worker publica cambios de estado desde el outbox. |
+| RF14 | Implementado: endpoint autenticado, limitado por frecuencia y acotado a ayuda general. No consulta datos de cuenta. |
+| RF15 | Implementado en su flujo base: worker con leases y reintentos, evaluaciones trazables y sugerencias no vinculantes. La evaluación de efectividad AC10 y un flujo de revisión administrativa siguen pendientes. |
 
-Ninguna de las capacidades marcadas como parcial o pendiente debe considerarse disponible en producción por el solo hecho de estar descrita como requisito.
+El backend no firma transacciones ni verifica independientemente sus recibos. La consulta de saldo y el envío firmado se realizan desde el navegador mediante la wallet del usuario. El contrato de USDC mainnet no se usa en Amoy.

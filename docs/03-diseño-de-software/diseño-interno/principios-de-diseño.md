@@ -2,13 +2,13 @@
 
 ## Objetivo
 
-Documentar cómo se aplican y cómo se completarán los principios SOLID en el backend de QuillaCoin. Clean Architecture es el enfoque objetivo, pero la implementación actual todavía no separa completamente sus capas.
+Documentar cómo se aplican los principios SOLID en el backend de QuillaCoin. La arquitectura actual es modular por capacidades, con separación parcial de presentación, servicio y persistencia; no es una Clean Architecture estricta.
 
 ## Contexto
 
 - **Estilo:** monolito modular (Node.js + Express).
 - **Enfoque interno:** Clean Architecture (presentación, aplicación, dominio, infraestructura).
-- **Módulo de referencia:** Transferencias internas, porque debe mantener consistente el libro sin depender de servicios externos.
+- **Módulo de referencia:** Wallets y el flujo legado `TST`; la integridad del ledger simulado no implica custodia o saldo interno de USDC.
 
 ## SOLID en el módulo Transferencias
 
@@ -60,26 +60,26 @@ flowchart TB
 
 | Principio | Dónde se aplica | Cómo se cumple en QuillaCoin | Archivos |
 |---|---|---|---|
-| **S** · Responsabilidad única | Rutas y servicios | Las rutas traducen HTTP; `transfers.service.ts` realiza la orquestación y el SQL en una misma unidad. Debe separarse en presentación, caso de uso y persistencia | Parcial: `tegnologias/backend/src/modules/{auth,balances,transfers}/` |
-| **O** · Abierto/cerrado | Infraestructura | El diseño busca sustituir persistencia/proveedores mediante contratos, sin trasladar reglas | Pendiente: no hay puertos ni adaptadores intercambiables |
-| **L** · Sustitución de Liskov | Infraestructura | Implementaciones intercambiables deben respetar contratos comunes | Pendiente: no existen implementaciones alternativas bajo contratos |
-| **I** · Segregación de interfaces | Dominio/Aplicación | Transferencias, pagos y retiros deben depender de puertos específicos | Pendiente: no hay interfaces de repositorio/proveedor |
-| **D** · Inversión de dependencias | Aplicación | Los casos de uso deben depender de contratos, no directamente de Express o `pg` | Parcial: los servicios actuales importan el pool PostgreSQL directamente |
+| **S** · Responsabilidad única | Rutas, servicios y adaptadores | Las rutas validan/atienden HTTP; servicios orquestan; adaptadores Groq y Fake implementan proveedor de IA. Algunos servicios aún ejecutan SQL | Parcial: `tegnologias/backend/src/modules/` |
+| **O** · Abierto/cerrado | Adaptadores de IA | Puede seleccionarse `FakeAiAdapter` o `GroqAiAdapter` mediante configuración sin cambiar el servicio de chat/worker | Implementado para puertos de IA |
+| **L** · Sustitución de Liskov | Adaptadores de IA | Ambos proveedores cumplen el mismo contrato `AiAdapter`; deben conservar formas y límites del resultado | Implementado y cubierto por pruebas de adaptadores |
+| **I** · Segregación de interfaces | Chat y análisis | Puertos separados `ChatAiPort` y `RiskAiPort` evitan dar al chat operaciones exclusivas del análisis | Implementado en `ai.ports.ts` |
+| **D** · Inversión de dependencias | Aplicación | Chat/worker reciben contratos de IA; `ai.adapter.ts` compone implementación concreta. Persistencia no está abstraída igual | Parcial: DIP aplicado a IA, no a acceso PostgreSQL |
 
 ## Qué pasaría sin SOLID en QuillaCoin
 
 | Situación real | Sin SOLID | Con SOLID |
 |---|---|---|
-| Se cambia el proveedor custodial | Se modifica el caso de uso de transferencia | Solo se reemplaza el adaptador usado por compras o retiros |
+| Se cambia de wallet o RPC | Se almacenan claves o se firma en el backend | Se sustituye el conector/RPC; el usuario conserva claves y aprobación |
 | Se cambia la base de datos | Se dispersa SQL por las reglas del negocio | Se reemplaza la implementación del repositorio transaccional |
-| Se quiere validar una transferencia interna | Se necesita un proveedor y una blockchain reales para las pruebas unitarias | La transferencia no requiere una llamada externa; para pruebas de integración se usa PostgreSQL aislado. El piloto productivo sí necesita integración custodial validada para depósitos y retiros |
+| Se quiere validar una firma de vinculación | Se confía en la dirección enviada por el cliente | Se valida un desafío ligado al JWT y se consume una vez; integración PostgreSQL con base `_test` |
 | Cambia una regla de consistencia | Hay que buscarla en controladores y servicios | Se mantiene en las reglas del dominio y el contrato transaccional |
 
 ## Relación con Clean Architecture y los patrones
 
 | Principio | Lo cumple en el proyecto |
 |---|---|
-| Responsabilidad única | Objetivo: separar rutas, casos de uso, dominio y adaptadores; hoy la transferencia combina orquestación y SQL |
-| Abierto/cerrado y Liskov | Objetivo: Adapter para proveedores externos; aún no implementado |
-| Segregación de interfaces | Objetivo: puertos separados para libro, pagos y custodia; aún no implementados |
-| Inversión de dependencias | Objetivo: casos de uso dependientes de interfaces; hoy los servicios acceden directamente al pool PostgreSQL |
+| Responsabilidad única | Parcial: rutas y servicios tienen roles identificables, aunque servicios de dominio acceden a SQL |
+| Abierto/cerrado y Liskov | Aplicado en adaptadores de IA; no generalizado a persistencia |
+| Segregación de interfaces | Aplicada en puertos independientes de chat/análisis; otras capas siguen en evolución |
+| Inversión de dependencias | Servicio de chat y worker dependen del puerto de IA; repositorios aún dependen directamente de `pg` |

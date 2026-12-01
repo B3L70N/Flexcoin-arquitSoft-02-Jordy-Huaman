@@ -1,52 +1,47 @@
-#  Historias de usuario
+# Historias de usuario
 
 ## Objetivo
 
-Describir las principales necesidades de los usuarios mediante el formato **Como [actor], quiero [acción], para [beneficio]**.
-
----
+Describir las necesidades del producto no custodial y distinguir las funciones actuales de `TST` de las funciones on-chain previstas.
 
 ## Listado de historias de usuario
 
 | ID | Historia de usuario |
-|----|---------------------|
-| HU01 | Como usuario, quiero registrarme e iniciar sesión, para acceder a mi cuenta de forma autenticada. |
-| HU02 | Como usuario, quiero consultar mi saldo de criptomonedas, para conocer los fondos disponibles en mi cuenta. |
-| HU03 | Como usuario, quiero comprar criptomonedas mediante una pasarela de pagos, para disponer de activos digitales en mi cuenta. |
-| HU04 | Como usuario, quiero transferir activos a otro usuario de QuillaCoin mediante un movimiento interno, para mover saldo entre cuentas sin realizar un retiro externo. |
-| HU05 | Como usuario, quiero consultar el historial de mis operaciones, para conocer los movimientos realizados y sus estados. |
-| HU06 | Como administrador, quiero gestionar las cuentas de los usuarios, para mantener el control de los usuarios registrados en la plataforma. |
-| HU07 | Como administrador, quiero consultar los registros de las operaciones, para supervisar las transacciones realizadas en el sistema. |
-| HU08 | Como usuario, quiero recibir notificaciones sobre el estado de mis operaciones, para conocer el resultado de mis compras, transferencias internas y retiros. |
-| HU09 | Como usuario, quiero solicitar un retiro a una dirección externa compatible, para disponer de mis activos fuera de la plataforma y consultar el estado informado por el proveedor. |
-| HU10 | Como usuario, quiero consultar el estado de mis depósitos de criptomonedas, para verificar cuándo se acreditan en mi cuenta. |
-| HU11 | Como usuario, quiero preguntar al asistente cómo usar QuillaCoin y consultar mis operaciones autorizadas, para recibir ayuda sin exponer los datos de otros usuarios ni ejecutar movimientos financieros desde el chat. |
-| HU12 | Como administrador autorizado, quiero revisar alertas de riesgo generadas por el análisis de operaciones y registrar mi evaluación, para investigar actividad inusual sin delegar decisiones de bloqueo al modelo. |
-
----
+|---|---|
+| HU01 | Como usuario, quiero registrarme e iniciar sesión, para acceder a las funciones de mi cuenta de QuillaCoin. |
+| HU02 | Como usuario autenticado, quiero vincular mi wallet firmando un desafío de un solo uso, para demostrar que controlo la dirección sin entregar mi clave privada. |
+| HU03 | Como usuario, quiero consultar el saldo USDC de mi wallet en Polygon, para conocer el estado leído de la red. |
+| HU04 | Como usuario, quiero mostrar mi dirección pública y su QR, para recibir activos directamente en mi wallet. |
+| HU05 | Como usuario, quiero enviar USDC y aprobar la transacción desde mi wallet, para conservar el control de cada firma y pago de gas. |
+| HU06 | Como usuario, quiero guardar direcciones externas con una etiqueta, para reutilizarlas al preparar un envío. |
+| HU07 | Como usuario, quiero consultar operaciones on-chain con su red y estado, para verificar su progreso en el explorador correspondiente. |
+| HU08 | Como usuario, quiero acceder a una guía o enlace de marketplace P2P, para conocer opciones externas de compra/venta en PEN sin confundirlas con una función integrada. |
+| HU09 | Como administrador, quiero gestionar las cuentas de QuillaCoin, para mantener el control del acceso al servicio sin custodiar wallets. |
+| HU10 | Como usuario, quiero consultar el activo simulado `TST` en el entorno local, para probar la funcionalidad heredada sin confundirla con USDC. |
+| HU11 | Como usuario, quiero preguntar al asistente cómo usar QuillaCoin, para recibir ayuda sin delegar firmas ni operaciones financieras al chat. |
+| HU12 | Como administrador autorizado, quiero revisar alertas futuras de riesgo, para investigar actividad inusual sin delegar decisiones al modelo. |
 
 ## Clasificación por actor
 
 | Actor | Historias asociadas |
-|-------|---------------------|
-| Usuario | HU01, HU02, HU03, HU04, HU05, HU08, HU09, HU10, HU11 |
-| Administrador | HU06, HU07, HU12 |
-
----
+|---|---|
+| Usuario | HU01–HU08, HU10–HU11 |
+| Administrador | HU09, HU12 |
 
 ## Agrupación por funcionalidad
 
 | Funcionalidad | Historias |
-|---------------|-----------|
-| Autenticación y cuenta | HU01 |
-| Consulta de saldos | HU02 |
-| Compra de criptomonedas | HU03 |
-| Transferencias entre usuarios | HU04 |
-| Historial de operaciones | HU05 |
-| Administración de usuarios | HU06 |
-| Supervisión de operaciones | HU07 |
-| Notificaciones | HU08 |
-| Retiro a billetera externa | HU09 |
-| Depósitos de criptomonedas | HU10 |
-| Asistencia conversacional | HU11 |
-| Supervisión de riesgo | HU12 |
+|---|---|
+| Autenticación | HU01 |
+| Vinculación de wallets | HU02 |
+| Lectura on-chain | HU03, HU07 |
+| Recepción y envío no custodial | HU04–HU05 |
+| Direcciones guardadas | HU06 |
+| Acceso a P2P externo | HU08 |
+| Administración | HU09 |
+| Simulación heredada | HU10 |
+| Asistencia y análisis futuro | HU11–HU12 |
+
+## Alcance
+
+Las historias HU02–HU12 no se consideran completas por estar documentadas. La vinculación de wallet, los flujos on-chain, P2P y el asistente tienen implementación parcial o completa según sus requisitos y pruebas. La revisión administrativa de señales y la evaluación de efectividad de IA siguen pendientes. El saldo `TST` es independiente de USDC.

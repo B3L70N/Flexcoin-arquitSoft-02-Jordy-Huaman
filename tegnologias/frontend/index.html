@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#10172b" />
+    <meta
+      name="description"
+      content="Accede a QuillaCoin para conectar tu wallet y consultar USDC y POL en Polygon."
+    />
+    <title>Acceso | QuillaCoin</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <main class="page-shell">
+      <section class="welcome-panel" aria-labelledby="welcome-title">
+        <a class="brand" href="/" aria-label="QuillaCoin, inicio">
+          <span class="brand-mark" aria-hidden="true">Q</span>
+          <span class="brand-name">Quilla<span>Coin</span></span>
+        </a>
+
+        <div class="welcome-copy">
+          <span class="eyebrow"><span class="status-dot"></span> Tu espacio digital</span>
+          <h1 id="welcome-title">Tu cuenta,<br />más cerca de ti.</h1>
+          <p>
+            Consulta tu saldo y gestiona tus movimientos desde un espacio claro,
+            simple y pensado para ti.
+          </p>
+
+          <div class="feature-list" aria-label="Características">
+            <div class="feature-item">
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M12 3.5 19 6v5.3c0 4.4-2.8 7.6-7 9.2-4.2-1.6-7-4.8-7-9.2V6l7-2.5Z" />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+              </span>
+              <span><strong>Acceso protegido</strong><small>Tu sesión se mantiene segura</small></span>
+            </div>
+            <div class="feature-item">
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M4 19V9m5 10V5m5 14v-7m5 7V8" />
+                  <path d="M2.5 19.5h19" />
+                </svg>
+              </span>
+              <span><strong>Todo más claro</strong><small>Tu cuenta en un solo lugar</small></span>
+            </div>
+          </div>
+        </div>
+
+        <div id="demo-card" class="demo-card" aria-label="Activo local de prueba" hidden>
+          <div class="demo-card-top">
+            <span class="demo-card-label">ACTIVO DE PRUEBA</span>
+            <span class="demo-symbol" aria-hidden="true">◈</span>
+          </div>
+          <div class="demo-card-bottom">
+            <span class="demo-asset">TST</span>
+            <span class="demo-caption">Disponible en el entorno local</span>
+          </div>
+          <span class="demo-orbit demo-orbit-one" aria-hidden="true"></span>
+          <span class="demo-orbit demo-orbit-two" aria-hidden="true"></span>
+        </div>
+
+        <p class="panel-footnote">QuillaCoin · Entorno de desarrollo</p>
+      </section>
+
+      <section class="content-panel" aria-label="Acceso a tu cuenta">
+        <div class="mobile-brand">
+          <a class="brand" href="/" aria-label="QuillaCoin, inicio">
+            <span class="brand-mark" aria-hidden="true">Q</span>
+            <span class="brand-name">Quilla<span>Coin</span></span>
+          </a>
+        </div>
+
+        <div class="form-wrap">
+          <div id="login-view">
+            <div class="form-heading">
+              <span class="form-kicker">BIENVENIDO/A</span>
+              <h2>Inicia sesión</h2>
+              <p>Ingresa tus datos para continuar a tu cuenta.</p>
+            </div>
+
+            <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+            <form id="login-form" novalidate>
+              <div class="field">
+                <label for="email">Correo electrónico</label>
+                <div class="input-wrap">
+                  <svg class="input-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <rect x="3.5" y="5" width="17" height="14" rx="3" />
+                    <path d="m5 7 7 5.5L19 7" />
+                  </svg>
+                  <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    placeholder="nombre@correo.com"
+                    autocomplete="email"
+                    inputmode="email"
+                    maxlength="254"
+                    required
+                    aria-describedby="email-hint"
+                  />
+                </div>
+                <small id="email-hint" class="field-hint">Usa el correo asociado a tu cuenta.</small>
+              </div>
+
+              <div class="field">
+                <div class="label-row">
+                  <label for="password">Contraseña</label>
+                  <button
+                    class="text-button"
+                    id="password-toggle"
+                    type="button"
+                    aria-label="Mostrar contraseña"
+                    aria-pressed="false"
+                  >Mostrar</button>
+                </div>
+                <div class="input-wrap">
+                  <svg class="input-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <rect x="4" y="10" width="16" height="11" rx="2.5" />
+                    <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2" />
+                  </svg>
+                  <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    placeholder="Ingresa tu contraseña"
+                    autocomplete="current-password"
+                    minlength="12"
+                    maxlength="128"
+                    required
+                    aria-describedby="password-hint"
+                  />
+                </div>
+                <small id="password-hint" class="field-hint">Tu contraseña debe tener al menos 12 caracteres.</small>
+              </div>
+
+              <button class="primary-button" id="submit-button" type="submit">
+                <span class="button-label">Entrar a mi cuenta</span>
+                <span class="button-arrow" aria-hidden="true">→</span>
+              </button>
+            </form>
+
+            <p class="auth-switch">
+              ¿No tienes cuenta?
+              <button id="show-register" class="text-button" type="button">Crear cuenta</button>
+            </p>
+
+            <div class="security-note">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 3.5 19 6v5.3c0 4.4-2.8 7.6-7 9.2-4.2-1.6-7-4.8-7-9.2V6l7-2.5Z" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+              <span>Tu acceso está protegido. Nunca compartas tu contraseña.</span>
+            </div>
+          </div>
+
+          <div id="register-view" hidden>
+            <div class="form-heading">
+              <span class="form-kicker">ÚNETE A QUILLA COIN</span>
+              <h2>Crea tu cuenta</h2>
+              <p>Regístrate para conectar tu wallet y gestionar tus activos en Polygon.</p>
+            </div>
+
+            <div id="register-notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+            <form id="register-form" novalidate>
+              <div class="field">
+                <label for="register-name">Nombre</label>
+                <div class="input-wrap">
+                  <input
+                    id="register-name"
+                    class="plain-input"
+                    name="name"
+                    type="text"
+                    placeholder="Tu nombre"
+                    autocomplete="name"
+                    minlength="1"
+                    maxlength="80"
+                    required
+                    aria-describedby="register-name-hint"
+                  />
+                </div>
+                <small id="register-name-hint" class="field-hint">Usaremos tu nombre para identificar tu cuenta.</small>
+              </div>
+
+              <div class="field">
+                <label for="register-email">Correo electrónico</label>
+                <div class="input-wrap">
+                  <input
+                    id="register-email"
+                    class="plain-input"
+                    name="email"
+                    type="email"
+                    placeholder="nombre@correo.com"
+                    autocomplete="email"
+                    inputmode="email"
+                    maxlength="254"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="register-password">Contraseña</label>
+                <div class="input-wrap">
+                  <input
+                    id="register-password"
+                    class="plain-input"
+                    name="password"
+                    type="password"
+                    placeholder="Crea una contraseña"
+                    autocomplete="new-password"
+                    minlength="12"
+                    maxlength="128"
+                    required
+                    aria-describedby="register-password-hint"
+                  />
+                </div>
+                <small id="register-password-hint" class="field-hint">Debe tener entre 12 y 128 caracteres.</small>
+              </div>
+
+              <button class="primary-button" id="register-submit-button" type="submit">
+                <span class="button-label">Crear cuenta</span>
+                <span class="button-arrow" aria-hidden="true">→</span>
+              </button>
+            </form>
+
+            <p class="auth-switch">
+              ¿Ya tienes cuenta?
+              <button id="show-login" class="text-button" type="button">Iniciar sesión</button>
+            </p>
+          </div>
+
+          <div id="account-view" class="account-view" hidden>
+            <header class="account-header">
+              <div class="form-heading">
+                <span class="form-kicker">SESIÓN ACTIVA</span>
+                <h2>Tu espacio QuillaCoin</h2>
+                <p id="account-email" class="account-email"></p>
+              </div>
+              <div class="account-header-actions">
+                <button class="secondary-button compact-button notification-toggle" id="notification-toggle" type="button"
+                  aria-expanded="false" aria-controls="notification-panel">
+                  Notificaciones <span id="notification-count" class="notification-count" hidden>0</span>
+                </button>
+                <button class="logout-button" id="logout-button" type="button">Cerrar sesión</button>
+              </div>
+            </header>
+
+            <section id="notification-panel" class="notification-panel" aria-label="Centro de notificaciones" hidden>
+              <div class="section-heading">
+                <h3>Notificaciones</h3>
+                <button class="text-button" id="refresh-notifications" type="button">Actualizar</button>
+              </div>
+              <div id="notifications-list" class="notifications-list" aria-live="polite">
+                <p class="muted-copy">No hay notificaciones.</p>
+              </div>
+            </section>
+
+            <section class="wallet-connect-card" aria-labelledby="wallet-connect-title">
+              <div class="section-heading">
+                <div>
+                  <span class="balance-eyebrow">WALLET EXTERNA</span>
+                  <h3 id="wallet-connect-title">Conecta tu billetera</h3>
+                </div>
+                <span id="wallet-link-badge" class="asset-badge">NO CONECTADA</span>
+              </div>
+              <p class="section-copy">
+                Tu billetera conserva tus claves y firma las operaciones. QuillaCoin no las solicita ni las guarda.
+              </p>
+              <div class="wallet-controls">
+                <button class="primary-button compact-button" id="connect-wallet-button" type="button">
+                  Conectar wallet
+                </button>
+                <label class="network-picker" for="network-select">
+                  <span>Red</span>
+                  <select id="network-select" name="network">
+                    <option value="80002">Polygon Amoy (testnet)</option>
+                    <option value="137">Polygon PoS (mainnet)</option>
+                  </select>
+                </label>
+                <button class="secondary-button compact-button" id="switch-network-button" type="button" disabled>
+                  Cambiar red
+                </button>
+              </div>
+              <div id="wallet-info" class="wallet-info" hidden>
+                <span class="wallet-address-label">Dirección conectada</span>
+                <code id="wallet-address"></code>
+                <div class="wallet-actions">
+                  <button class="text-button" id="copy-wallet-address" type="button">Copiar</button>
+                  <button class="secondary-button compact-button" id="link-wallet-button" type="button">
+                    Vincular a mi cuenta
+                  </button>
+                  <button class="text-button" id="disconnect-wallet-button" type="button">Desconectar</button>
+                </div>
+              </div>
+              <p id="network-status" class="network-status" role="status" aria-live="polite">
+                Conecta una wallet para consultar Polygon.
+              </p>
+            </section>
+
+            <nav class="wallet-tabs" role="tablist" aria-label="Secciones de wallet">
+              <button id="tab-button-overview" class="wallet-tab is-active" type="button" role="tab"
+                aria-selected="true" aria-controls="tab-overview" data-wallet-tab="overview">Resumen</button>
+              <button id="tab-button-receive" class="wallet-tab" type="button" role="tab"
+                aria-selected="false" aria-controls="tab-receive" data-wallet-tab="receive">Recibir</button>
+              <button id="tab-button-send" class="wallet-tab" type="button" role="tab"
+                aria-selected="false" aria-controls="tab-send" data-wallet-tab="send">Enviar</button>
+              <button id="tab-button-addresses" class="wallet-tab" type="button" role="tab"
+                aria-selected="false" aria-controls="tab-addresses" data-wallet-tab="addresses">Direcciones</button>
+              <button id="tab-button-history" class="wallet-tab" type="button" role="tab"
+                aria-selected="false" aria-controls="tab-history" data-wallet-tab="history">Historial</button>
+              <button id="tab-button-p2p" class="wallet-tab" type="button" role="tab"
+                aria-selected="false" aria-controls="tab-p2p" data-wallet-tab="p2p">P2P</button>
+            </nav>
+
+            <div id="account-notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+            <section id="tab-overview" class="wallet-tab-panel" role="tabpanel"
+              aria-labelledby="tab-button-overview" data-wallet-panel="overview">
+              <div class="balance-grid">
+                <article class="balance-card onchain-balance-card" aria-labelledby="usdc-balance-title">
+                  <div class="balance-card-header">
+                    <div>
+                      <span class="balance-eyebrow">ON-CHAIN · POLYGON</span>
+                      <h3 id="usdc-balance-title">USDC</h3>
+                    </div>
+                    <span class="asset-badge">USDC</span>
+                  </div>
+                  <div id="usdc-balance" class="onchain-balance" aria-live="polite">Conecta tu wallet</div>
+                  <p id="usdc-balance-note" class="balance-footnote">Se consulta desde la red seleccionada.</p>
+                </article>
+                <article class="balance-card onchain-balance-card" aria-labelledby="pol-balance-title">
+                  <div class="balance-card-header">
+                    <div>
+                      <span class="balance-eyebrow">GAS DE RED</span>
+                      <h3 id="pol-balance-title">POL</h3>
+                    </div>
+                    <span class="asset-badge">POL</span>
+                  </div>
+                  <div id="pol-balance" class="onchain-balance" aria-live="polite">Conecta tu wallet</div>
+                  <p class="balance-footnote">Activo nativo usado para pagar gas en Polygon.</p>
+                </article>
+                <article id="tst-balance-card" class="balance-card tst-balance-card" aria-labelledby="balance-title" hidden>
+                  <div class="balance-card-header">
+                    <div>
+                      <span class="balance-eyebrow">ENTORNO LOCAL</span>
+                      <h3 id="balance-title">TST de prueba</h3>
+                    </div>
+                    <span class="asset-badge">SIMULADO</span>
+                  </div>
+                  <div id="balance-content" class="balance-content" aria-live="polite">
+                    <span class="balance-loader" aria-hidden="true"></span>
+                    <span>Consultando saldo…</span>
+                  </div>
+                  <p class="balance-footnote">No es USDC ni un activo transferible on-chain.</p>
+                </article>
+              </div>
+              <div class="overview-actions">
+                <button class="secondary-button" id="refresh-balance" type="button" hidden>Actualizar TST</button>
+                <button class="secondary-button" id="refresh-chain-data" type="button">Actualizar wallet</button>
+              </div>
+              <p class="custody-notice">
+                Las operaciones on-chain requieren tu aprobación en la wallet. Revisa siempre red, dirección y monto.
+              </p>
+            </section>
+
+            <section id="tab-receive" class="wallet-tab-panel" role="tabpanel"
+              aria-labelledby="tab-button-receive" data-wallet-panel="receive" hidden>
+              <div class="section-heading">
+                <div><span class="balance-eyebrow">RECIBIR</span><h3>Tu dirección pública</h3></div>
+              </div>
+              <p class="section-copy">Comparte esta dirección solo para recibir activos en la red mostrada.</p>
+              <div class="receive-layout">
+                <canvas id="receive-qr" width="220" height="220" aria-label="Código QR de la dirección pública"></canvas>
+                <div class="receive-address-block">
+                  <span id="receive-network-label" class="network-pill">Conecta tu wallet</span>
+                  <code id="receive-address">—</code>
+                  <button class="secondary-button" id="copy-receive-address" type="button" disabled>
+                    Copiar dirección
+                  </button>
+                </div>
+              </div>
+              <p class="custody-notice">
+                QuillaCoin no custodia esta wallet. En mainnet, envía únicamente USDC nativo por Polygon PoS;
+                Amoy es una red de prueba sin valor real.
+              </p>
+            </section>
+
+            <section id="tab-send" class="wallet-tab-panel" role="tabpanel"
+              aria-labelledby="tab-button-send" data-wallet-panel="send" hidden>
+              <div class="section-heading">
+                <div><span class="balance-eyebrow">ENVIAR</span><h3>Transferir USDC</h3></div>
+              </div>
+              <p class="section-copy">La transferencia se firma en tu wallet y se envía directamente a la blockchain.</p>
+              <form id="send-form" class="wallet-form" novalidate>
+                <div class="field">
+                  <label for="saved-recipient-select">Usar una dirección guardada</label>
+                  <select id="saved-recipient-select">
+                    <option value="">Elegir contacto (opcional)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="send-recipient">Dirección de destino</label>
+                  <input id="send-recipient" name="recipient" type="text" autocomplete="off"
+                    placeholder="0x…" maxlength="64" required />
+                </div>
+                <div class="field">
+                  <label for="send-amount">Monto en USDC</label>
+                  <input id="send-amount" name="amount" type="text" inputmode="decimal"
+                    placeholder="0.00" maxlength="80" required />
+                </div>
+                <label class="check-row" for="send-network-confirm">
+                  <input id="send-network-confirm" type="checkbox" required />
+                  <span>Confirmo que el destino admite USDC en <strong id="send-network-name">la red seleccionada</strong>.</span>
+                </label>
+                <div class="send-actions">
+                  <button class="secondary-button" id="estimate-send-button" type="submit">Estimar saldo y gas</button>
+                  <button class="primary-button compact-button" id="submit-send-button" type="button" disabled>
+                    Confirmar en mi wallet
+                  </button>
+                </div>
+              </form>
+              <div id="send-estimate" class="send-estimate" role="status" aria-live="polite" hidden></div>
+              <div id="send-notice" class="notice" role="status" aria-live="polite" hidden></div>
+              <button class="secondary-button retry-record-button" id="retry-transaction-record-button"
+                type="button" hidden>Reintentar guardar en historial</button>
+              <p class="custody-notice">
+                Verifica la dirección y la red antes de firmar. Una transferencia confirmada no se puede revertir.
+              </p>
+            </section>
+
+            <section id="tab-addresses" class="wallet-tab-panel" role="tabpanel"
+              aria-labelledby="tab-button-addresses" data-wallet-panel="addresses" hidden>
+              <div class="section-heading">
+                <div><span class="balance-eyebrow">LIBRETA</span><h3>Direcciones guardadas</h3></div>
+              </div>
+              <form id="saved-address-form" class="wallet-form" novalidate>
+                <div class="field">
+                  <label for="saved-address-label">Nombre del contacto</label>
+                  <input id="saved-address-label" name="label" type="text" maxlength="60"
+                    placeholder="Ej. Mi otra wallet" required />
+                </div>
+                <div class="field">
+                  <label for="saved-address-value">Dirección EVM</label>
+                  <input id="saved-address-value" name="address" type="text" maxlength="64"
+                    placeholder="0x…" required />
+                </div>
+                <label class="check-row" for="saved-address-network-confirm">
+                  <input id="saved-address-network-confirm" type="checkbox" required />
+                  <span>Confirmo que esta dirección es para <strong id="address-network-name">la red seleccionada</strong>.</span>
+                </label>
+                <button class="secondary-button" type="submit">Guardar dirección</button>
+              </form>
+              <div id="saved-addresses-list" class="saved-addresses-list" aria-live="polite">
+                <p class="muted-copy">Conecta y vincula una wallet para usar la libreta.</p>
+              </div>
+              <div id="address-notice" class="notice" role="status" aria-live="polite" hidden></div>
+            </section>
+
+            <section id="tab-history" class="wallet-tab-panel" role="tabpanel"
+              aria-labelledby="tab-button-history" data-wallet-panel="history" hidden>
+              <div class="section-heading">
+                <div><span class="balance-eyebrow">ACTIVIDAD</span><h3>Historial on-chain</h3></div>
+                <div class="history-actions">
+                  <a id="connected-address-explorer" class="text-button explorer-address-link" target="_blank"
+                    rel="noopener noreferrer" hidden>Ver mi dirección en Polygonscan</a>
+                  <button class="text-button" id="refresh-history-button" type="button">Actualizar</button>
+                </div>
+              </div>
+              <p class="section-copy">Historial de transacciones registrado desde esta cuenta.</p>
+              <div id="transactions-list" class="transactions-list" aria-live="polite">
+                <p class="muted-copy">Vincula una wallet para consultar el historial.</p>
+              </div>
+              <div id="history-notice" class="notice" role="status" aria-live="polite" hidden></div>
+              <p class="balance-footnote">Los estados se observan desde la wallet/RPC del navegador; no son una confirmación financiera independiente de QuillaCoin.</p>
+            </section>
+
+            <section id="tab-p2p" class="wallet-tab-panel" role="tabpanel"
+              aria-labelledby="tab-button-p2p" data-wallet-panel="p2p" hidden>
+              <div class="section-heading">
+                <div><span class="balance-eyebrow">SERVICIOS EXTERNOS</span><h3>Compra o vende por P2P</h3></div>
+              </div>
+              <p class="section-copy">
+                Consulta las ofertas y condiciones directamente en cada plataforma. La disponibilidad de PEN,
+                Yape, Plin, BCP o Interbank depende de cada oferta y puede cambiar.
+              </p>
+              <div class="p2p-links">
+                <a class="p2p-card" href="https://p2p.binance.com/en/trade/buy/USDC?fiat=PEN"
+                  target="_blank" rel="noopener noreferrer">
+                  <span class="p2p-brand">Binance P2P</span>
+                  <span>Ver ofertas en Binance <span aria-hidden="true">↗</span></span>
+                </a>
+                <a class="p2p-card" href="https://www.bybit.com/en/fiat/trade/otc/buy/USDC/PEN"
+                  target="_blank" rel="noopener noreferrer">
+                  <span class="p2p-brand">Bybit P2P</span>
+                  <span>Ver ofertas en Bybit <span aria-hidden="true">↗</span></span>
+                </a>
+              </div>
+              <p class="custody-notice">
+                QuillaCoin no intermedia, custodia, verifica ni garantiza operaciones P2P, precios, contrapartes o medios de pago.
+                Revisa la normativa y las condiciones de la plataforma antes de operar.
+              </p>
+            </section>
+          <button id="assistant-toggle" class="assistant-toggle" type="button" aria-expanded="false"
+            aria-controls="assistant-panel">Asistente QuillaCoin</button>
+          <section id="assistant-panel" class="assistant-panel" aria-label="Asistente QuillaCoin" hidden>
+            <div class="section-heading">
+              <h3>Asistente QuillaCoin</h3>
+              <button id="assistant-close" class="text-button" type="button" aria-label="Cerrar asistente">Cerrar</button>
+            </div>
+            <p class="balance-footnote">Ayuda informativa sobre QuillaCoin, Polygon y P2P externo. No consulta datos de cuenta ni realiza operaciones.</p>
+            <div id="assistant-messages" class="assistant-messages" role="log" aria-live="polite">
+              <p class="assistant-message">¿En qué puedo ayudarte sobre QuillaCoin?</p>
+            </div>
+            <form id="assistant-form" class="assistant-form">
+              <label class="sr-only" for="assistant-input">Tu consulta</label>
+              <input id="assistant-input" name="mensaje" maxlength="2000" placeholder="Escribe tu consulta" required />
+              <button class="primary-button compact-button" type="submit">Enviar</button>
+            </form>
+            <div id="assistant-notice" class="notice" role="status" aria-live="polite" hidden></div>
+          </section>
+          </div>
+        </div>
+
+        <footer class="content-footer">
+          <span>QuillaCoin</span>
+          <span class="footer-divider" aria-hidden="true">·</span>
+          <span>Acceso seguro</span>
+        </footer>
+      </section>
+    </main>
+  </body>
+</html>
